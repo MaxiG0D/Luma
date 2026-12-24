@@ -172,6 +172,7 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 #if !TARGET_OS_TV
     CustomEdgeSlideGestureRecognizer *_slideToSettingsRecognizer;
     CustomEdgeSlideGestureRecognizer *_slideToToolboxRecognizer;
+    LumaBottomCornerPullGestureRecognizer *_bottomCornerMenuRecognizer;
     CustomTapGestureRecognizer *_oscLayoutTapRecoginizer;
     LayoutOnScreenControlsViewController *_layoutOnScreenControlsVC;
 
@@ -370,6 +371,14 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 }
 
 - (void)bringUpToolboxMenuWithoutWidgetLayoutTool:(BOOL)hideWidgetLayoutToolEntry{
+#if !TARGET_OS_TV
+    if (_streamOnboarding.awaitingToolbox) {
+        [_streamOnboarding dismiss];
+        _streamOnboarding = nil;
+    }
+    [self presentLumaStreamMenu];
+    return;
+#endif
     [self prepareGameProfileSelector];
     ToolboxViewController* oldToolboxVC = toolBoxViewController;
     toolBoxViewController = [[ToolboxViewController alloc] init];
@@ -389,104 +398,66 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
     [self presentViewController:toolBoxViewController animated:YES completion:^{}];
 }
 
+#if !TARGET_OS_TV
+- (BOOL)isStatsOverlayEnabled {
+    return _settings.statsOverlayEnabled;
+}
+
+- (BOOL)isGamepadOverlayEnabled {
+    return OnScreenWidgetView.gamepadOverlayFLag;
+}
+
+- (BOOL)isPIPEnabledInSettings {
+    return _settings.enablePIP;
+}
+
+- (void)reinitiatePrimaryControllerForLuma {
+    [_controllerSupport reinitiatePrimaryController];
+}
+
+- (void)presentLumaStreamMenu {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self presentLumaStreamMenu]; });
+        return;
+    }
+    if ([self.presentedViewController isKindOfClass:[LumaStreamMenuViewController class]]) {
+        [(LumaStreamMenuViewController *)self.presentedViewController dismissFromHost];
+        return;
+    }
+    if (self.presentedViewController != nil) {
+        return;
+    }
+    [_streamView saveStreamingGameProfileChanges];
+    LumaStreamMenuViewController *menuVC = [[LumaStreamMenuViewController alloc] initWithStreamFrameViewController:self];
+    [self presentViewController:menuVC animated:NO completion:nil];
+}
+
+- (void)dismissLumaStreamMenuIfPresented {
+    if ([self.presentedViewController isKindOfClass:[LumaStreamMenuViewController class]]) {
+        [(LumaStreamMenuViewController *)self.presentedViewController dismissFromHost];
+    }
+}
+#endif
+
 #pragma mark - StreamView Onboarding
 
 #if !TARGET_OS_TV
 - (void)restartStreamWidgetOnboarding {
-    if (![NSThread isMainThread]) {
-        dispatch_async(dispatch_get_main_queue(), ^{ [self restartStreamWidgetOnboarding]; });
-        return;
-    }
-    if (!_streamConnected || _preparingWidgetOnboardingRestart || _onboardingWidgetProfileReloadPending || !self.view.window ||
-        UIApplication.sharedApplication.applicationState != UIApplicationStateActive ||
-        self.presentedViewController || self.mainFrameViewcontroller.settingsViewExpanded) return;
-
-    [_streamView saveStreamingGameProfileChanges];
-    OSCProfilesManager *manager = [OSCProfilesManager sharedManager:CGRectZero];
-    NSArray *cachedProfiles = _layoutOnScreenControlsVC.profileSelectorViewController.profiles;
-    if (cachedProfiles.count == 0) cachedProfiles = manager.currentProfiles;
-    NSString *name = _onboardingWidgetProfileName ?: _oscProfile.name;
-    BOOL switchToDefault = ![name isEqualToString:@"Default"] && ![name isEqualToString:@"Pencil Pro"];
-    NSString *targetName = switchToDefault ? @"Default" : name;
-    OSCProfile *target = nil;
-    NSUInteger targetIndex = NSNotFound;
-    for (NSUInteger index = 0; index < cachedProfiles.count; index++) {
-        OSCProfile *candidate = cachedProfiles[index];
-        if ([candidate.name isEqualToString:targetName]) { target = candidate; targetIndex = index; break; }
-    }
-    if (!target || ![StreamViewOnboarding prepareWidgetRestartForProfileName:target.name
-                                                     embedWithDefaultLayout:target.embedWithDefaultLayout inView:self.view]) return;
-    _streamOnboarding.dismissalHandler = nil;
     [_streamOnboarding dismiss];
     _streamOnboarding = nil;
-    if (switchToDefault) {
-        // Match selector activation, using the cached row rather than assuming Default is row zero.
-        for (OSCProfile *profile in cachedProfiles) profile.isSelected = profile == target;
-        [manager setProfileToSelected:(uint32_t)targetIndex];
-    }
-    _restartWidgetOnboardingRequested = YES;
-    _preparingWidgetOnboardingRestart = YES;
-    [OnScreenWidgetView disableFolderAnimationFor:2];
-    [self reConfigStreamViewRealtimeAndReloadSettings:NO reloadOnscreenWidgets:YES cachedProfile:target];
+    return;
 }
 
 - (void)startStreamOnboardingIfNeeded {
-    [self updateGamepadOverlayVisibilityForOnboarding];
-    if (PublicUtils.isRunningOnMacAsiPadApp || !_streamConnected ||
-        UIApplication.sharedApplication.applicationState != UIApplicationStateActive ||
-        !self.view.window || _streamOnboarding.superview || _onboardingWidgetProfileReloadPending || _preparingWidgetOnboardingRestart) return;
-    __weak typeof(self) weakSelf = self;
-    if (self.presentedViewController || self.mainFrameViewcontroller.settingsViewExpanded) {
-        // A profile picker/reveal animation can still be closing when reload finishes.
-        if (!_onboardingStartRetryScheduled) {
-            _onboardingStartRetryScheduled = YES;
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                typeof(self) strongSelf = weakSelf;
-                if (!strongSelf) return;
-                strongSelf->_onboardingStartRetryScheduled = NO;
-                [strongSelf startStreamOnboardingIfNeeded];
-            });
-        }
-        return;
+    if (_streamOnboarding) {
+        [_streamOnboarding dismiss];
+        _streamOnboarding = nil;
     }
-    _streamOnboarding = [StreamViewOnboarding installOn:self.view
-                                         settingsEdge:_slideToSettingsRecognizer.edges
-                                             distance:_slideToSettingsRecognizer.normalizedThresholdDistance
-                                            tolerance:_slideToSettingsRecognizer.edgeTolerance
-                                    widgetProfileName:_onboardingWidgetProfileName
-                       widgetProfileEmbedsDefaultLayout:_onboardingWidgetProfileEmbedsDefaultLayout
-                                    restartingWidgets:_restartWidgetOnboardingRequested
-                                        closeSettings:^{
-        [weakSelf.mainFrameViewcontroller closeSettingViewAnimated:YES];
-    }];
     _restartWidgetOnboardingRequested = NO;
-    _streamOnboarding.widgetsCompletionHandler = ^{
-        typeof(self) strongSelf = weakSelf;
-        if (!strongSelf) return;
-        NSString *completionText = [LocalizationHelper localizedStringForKey:@"Widget tutorial completed."];
-        [strongSelf updateTransientHUDText:completionText position:TransientHUDPositionCenter];
-        strongSelf->_transientHUDView.numberOfLines = 1;
-        strongSelf->_transientHUDView.adjustsFontSizeToFitWidth = YES;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            typeof(self) currentSelf = weakSelf;
-            if (currentSelf && [currentSelf->_transientHUDView.text isEqualToString:completionText]) {
-                [currentSelf updateTransientHUDText:nil];
-            }
-        });
-    };
-    _streamOnboarding.dismissalHandler = ^{
-        // Profile reloads may replace this overlay in the same run-loop turn. Give
-        // the next eligible touch lesson priority over any queued hardware tip.
-        dispatch_async(dispatch_get_main_queue(), ^{
-            typeof(self) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            if (!strongSelf->_streamOnboarding.superview) strongSelf->_streamOnboarding = nil;
-            [strongSelf startStreamOnboardingIfNeeded];
-            [strongSelf updateGamepadOverlayVisibilityForOnboarding];
-        });
-    };
     [self updateGamepadOverlayVisibilityForOnboarding];
-    if (!_streamOnboarding.superview) [self presentPendingKeyboardMouseTipIfReady];
+    if (!PublicUtils.isRunningOnMacAsiPadApp && _streamConnected) {
+        [self presentPendingKeyboardMouseTipIfReady];
+    }
 }
 
 - (void)checkConnectedKeyboardMouseTip {
@@ -549,8 +520,11 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 }
 
 - (void)toolboxEdgeSwiped {
-    if (_streamOnboarding.superview && !_streamOnboarding.awaitingToolbox) return;
-    [self bringUpToolboxMenu];
+    if (_streamOnboarding) {
+        [_streamOnboarding dismiss];
+        _streamOnboarding = nil;
+    }
+    [self presentLumaStreamMenu];
 }
 #endif
 
@@ -558,25 +532,12 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 
 - (void)configGestures{
 #if !TARGET_OS_TV
-    _slideToSettingsRecognizer = [[CustomEdgeSlideGestureRecognizer alloc] initWithTarget:self action:@selector(edgeSwiped)];
-    _slideToSettingsRecognizer.excludePencilEvent = _oscProfile.disablePencilSlideGestures;
-    _slideToSettingsRecognizer.edgeTolerance = _settings.edgeSlidingSensitivity.floatValue;
-    _slideToSettingsRecognizer.edges = _settings.slideToSettingsScreenEdge.intValue;
-    _slideToSettingsRecognizer.normalizedThresholdDistance = _settings.slideToSettingsDistance.floatValue;
-    _slideToSettingsRecognizer.delaysTouchesBegan = NO;
-    _slideToSettingsRecognizer.delaysTouchesEnded = NO;
-    [self.view addGestureRecognizer:_slideToSettingsRecognizer];
-    
-    
-    _slideToToolboxRecognizer = [[CustomEdgeSlideGestureRecognizer alloc] initWithTarget:self action:@selector(toolboxEdgeSwiped)];
-    _slideToToolboxRecognizer.excludePencilEvent = _oscProfile.disablePencilSlideGestures;
-    _slideToToolboxRecognizer.edgeTolerance = _settings.edgeSlidingSensitivity.floatValue;
-    if(_settings.slideToSettingsScreenEdge.intValue == UIRectEdgeLeft) _slideToToolboxRecognizer.edges = UIRectEdgeRight;
-    else _slideToToolboxRecognizer.edges = UIRectEdgeLeft;  // _commandManager triggered by sliding from another side.
-    _slideToToolboxRecognizer.normalizedThresholdDistance = _settings.slideToSettingsDistance.floatValue;
-    _slideToToolboxRecognizer.delaysTouchesBegan = NO;
-    _slideToToolboxRecognizer.delaysTouchesEnded = NO;
-    [self.view addGestureRecognizer:_slideToToolboxRecognizer];
+    _bottomCornerMenuRecognizer = [[LumaBottomCornerPullGestureRecognizer alloc] initWithTarget:self action:@selector(edgeSwiped)];
+    _bottomCornerMenuRecognizer.excludePencilEvent = _oscProfile.disablePencilSlideGestures;
+    _bottomCornerMenuRecognizer.delaysTouchesBegan = NO;
+    _bottomCornerMenuRecognizer.delaysTouchesEnded = NO;
+    _bottomCornerMenuRecognizer.cancelsTouchesInView = YES;
+    [self.view addGestureRecognizer:_bottomCornerMenuRecognizer];
     
     /*
     if([self isOnScreenWidgetEnabled]){
@@ -1029,13 +990,14 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
     [self->_streamView reloadOnScreenControlsRealtimeWithControllerSupport:(ControllerSupport*)_controllerSupport
                                         streamConfig:(StreamConfiguration*)_streamConfig]; //reload OSC here.
     
-    bool onScreenWidgetSwitched = previousOnScreenWidgetEnabled != [_streamView isOnScreenWidgetEnabled];
+    bool widgetsEnabled = [_streamView isOnScreenWidgetEnabled];
+    bool onScreenWidgetSwitched = previousOnScreenWidgetEnabled != widgetsEnabled;
     bool needReload = onScreenWidgetSwitched && !previousOnScreenWidgetEnabled;
     OnScreenWidgetView.trackPointEnabled = _settings.touchPointTracking;
-    [_streamView reloadGameProfile:_oscProfile reloadWidgets:reloadOnscreenWidgets||needReload];
+    [_streamView reloadGameProfile:_oscProfile reloadWidgets:widgetsEnabled && (reloadOnscreenWidgets || needReload)];
     
-    if(onScreenWidgetSwitched && previousOnScreenWidgetEnabled) [_streamView clearOnScreenWidgets];
-    previousOnScreenWidgetEnabled = [_streamView isOnScreenWidgetEnabled];
+    if (!widgetsEnabled) [_streamView clearOnScreenWidgets];
+    previousOnScreenWidgetEnabled = widgetsEnabled;
     
     [self reloadAirPlayConfig];
     [self mousePresenceChanged];
@@ -1052,6 +1014,7 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
                                                                selector:@selector(updateStatsOverlay)
                                                                userInfo:nil
                                                                 repeats:YES];
+        [self updateStatsOverlay];
     } else {
         // Ensure the overlay is removed when disabled
         [_overlayView removeFromSuperview];
@@ -1705,7 +1668,13 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 }
 
 - (void)bringUpSoftKeyboard{
+#if !TARGET_OS_TV
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(50 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+        [self->_streamView showSoftKeyboardImmediately];
+    });
+#else
     [self->_streamView readyToBringUpSoftKeyboardByToolbox];
+#endif
 }
 
 - (void)remoteTextInputForTvOS {
@@ -2003,14 +1972,21 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
             [_overlayView setTextAlignment:NSTextAlignmentCenter];
         }
         
+#if !TARGET_OS_TV
+        [_overlayView setTextColor:[UIColor colorWithWhite:0.95 alpha:1.0]];
+        [_overlayView setBackgroundColor:[[UIColor blackColor] colorWithAlphaComponent:0.82]];
+#else
         [_overlayView setTextColor:[UIColor lightGrayColor]];
         [_overlayView setBackgroundColor:[UIColor blackColor]];
+#endif
 #if TARGET_OS_TV
         [_overlayView setFont:[UIFont systemFontOfSize:24 weight:UIFontWeightMedium]];
+        [_overlayView setAlpha:(float)[_settings.graphOpacity intValue]/ 100.0];
 #else
         [_overlayView setFont:[UIFont systemFontOfSize: PublicUtils.isIPhone?10:12 weight:UIFontWeightMedium]];
+        CGFloat overlayAlpha = MAX(0.85f, (float)[_settings.graphOpacity intValue] / 100.0f);
+        [_overlayView setAlpha:overlayAlpha];
 #endif
-        [_overlayView setAlpha:(float)[_settings.graphOpacity intValue]/ 100.0];
         [self.view addSubview:_overlayView];
     }
     if (@available(iOS 13.0, *)) {
@@ -2036,7 +2012,13 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
                                            _overlayView.frame.size.height)];
         [_overlayView setText:text];
         [_overlayView sizeToFit];
+#if !TARGET_OS_TV
+        CGFloat topSafe = MAX(self.view.safeAreaInsets.top, 8.0);
+        [_overlayView setCenter:CGPointMake(self.view.bounds.size.width / 2.0, topSafe + 4.0 + (_overlayView.frame.size.height / 2.0))];
+        [self.view bringSubviewToFront:_overlayView];
+#else
         [_overlayView setCenter:CGPointMake(self.view.frame.size.width / 2, (4 + (_overlayView.frame.size.height / 2)))];
+#endif
         [_overlayView setHidden:NO];
     }
     else {
@@ -2380,14 +2362,22 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 }
 
 - (void)expandSettingsView{
+#if !TARGET_OS_TV
+    [self presentLumaStreamMenu];
+#else
     [_streamView saveStreamingGameProfileChanges];
     [self.mainFrameViewcontroller expandSettingsView];
+#endif
 }
 
 - (void)edgeSwiped{
 #if !TARGET_OS_TV
-    if (_streamOnboarding.superview && !_streamOnboarding.awaitingSettings) return;
-    [_streamOnboarding settingsGestureRecognized];
+    if (_streamOnboarding) {
+        [_streamOnboarding dismiss];
+        _streamOnboarding = nil;
+    }
+    [self presentLumaStreamMenu];
+    return;
 #endif
     /*
     if([self->_mainFrameViewcontroller isIPhonePortrait]){ // disable backmenu for iphone portrait mode;
@@ -3206,12 +3196,7 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 #if !TARGET_OS_TV
 // Temporary onboarding suppression never changes the profile's overlay preference.
 - (BOOL)shouldShowGamepadOverlay {
-    NSString *profileName = _onboardingWidgetProfileName ?: _oscProfile.name;
-    BOOL embedWithDefaultLayout = _onboardingWidgetProfileName
-        ? _onboardingWidgetProfileEmbedsDefaultLayout : _oscProfile.embedWithDefaultLayout;
-    BOOL onboardingPending = [StreamViewOnboarding shouldSuppressGamepadOverlayForWidgetProfileName:profileName embedWithDefaultLayout:embedWithDefaultLayout inView:self.view];
-    return !_streamOnboarding.superview && !onboardingPending &&
-        OnScreenWidgetView.gamepadOverlayFLag && [_controllerSupport getConnectedGamepadCount] > 0;
+    return OnScreenWidgetView.gamepadOverlayFLag && [_controllerSupport getConnectedGamepadCount] > 0;
 }
 
 - (void)updateGamepadOverlayVisibilityForOnboarding {

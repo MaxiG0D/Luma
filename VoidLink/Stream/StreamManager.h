@@ -12,11 +12,18 @@
 #import "StreamConfiguration.h"
 #import "Connection.h"
 
+#if TARGET_OS_OSX
+@class NSView;
+typedef NSView VLPlatformView;
+#else
+typedef UIView VLPlatformView;
+#endif
+
 @interface StreamManager : NSOperation
 
 @property (nonatomic, strong, readonly) VideoDecoderRenderer *videoRenderer;
 
-- (id) initWithConfig:(StreamConfiguration*)config renderView:(UIView*)view connectionCallbacks:(id<ConnectionCallbacks>)callback;
+- (id) initWithConfig:(StreamConfiguration*)config renderView:(VLPlatformView*)view connectionCallbacks:(id<ConnectionCallbacks>)callback;
 
 - (void) stopStream;
 - (void) setNeedRequeuing:(bool)needRequeuing;

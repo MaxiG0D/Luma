@@ -6,7 +6,13 @@
 //  Copyright (c) 2014 Moonlight Stream. All rights reserved.
 //
 
+#if TARGET_OS_OSX
+#import <AppKit/AppKit.h>
+typedef NSImage VLPlatformImage;
+#else
 #import <UIKit/UIKit.h>
+typedef UIImage VLPlatformImage;
+#endif
 #import "TemporaryApp.h"
 #import "HttpManager.h"
 #import "TemporaryHost.h"
@@ -23,6 +29,6 @@
 - (void) retrieveAssetsFromHost:(TemporaryHost*)host;
 - (void) stopRetrieving;
 + (NSString*) boxArtPathForApp:(TemporaryApp*)app;
-+ (nullable UIImage*)loadBoxArtForApp:(TemporaryApp*)app NS_SWIFT_NAME(loadBoxArt(for:));
++ (nullable VLPlatformImage*)loadBoxArtForApp:(TemporaryApp*)app NS_SWIFT_NAME(loadBoxArt(for:));
 
 @end

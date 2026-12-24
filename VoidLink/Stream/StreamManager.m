@@ -14,11 +14,12 @@
 #import "HttpManager.h"
 #import "Plot.h"
 #import "Utils.h"
+#if !TARGET_OS_OSX
 #import "AppDelegate.h"
+#import "StreamView.h"
+#endif
 #import "TemporaryHost.h"
 #import "TemporaryApp.h"
-
-#import "StreamView.h"
 #import "ServerInfoResponse.h"
 #import "HttpResponse.h"
 #import "HttpRequest.h"
@@ -31,7 +32,7 @@
 @implementation StreamManager {
     StreamConfiguration* _config;
 
-    UIView* _renderView;
+    VLPlatformView* _renderView;
     id<ConnectionCallbacks> _callbacks;
     Connection* _connection;
     VideoDecoderRenderer* _videoRenderer;
@@ -40,7 +41,7 @@
 #endif
 }
 
-- (id) initWithConfig:(StreamConfiguration*)config renderView:(UIView*)view connectionCallbacks:(id<ConnectionCallbacks>)callbacks {
+- (id) initWithConfig:(StreamConfiguration*)config renderView:(VLPlatformView*)view connectionCallbacks:(id<ConnectionCallbacks>)callbacks {
     self = [super init];
 #if !TARGET_OS_TV
     _etRecoveryActivity = [[EasyTierNetworkManager shared] beginCriticalActivity:@"stream_launch"];
@@ -110,7 +111,7 @@
             [_callbacks launchFailed:@"The USB host identity changed."];
             return NO;
         }
-#if !TARGET_OS_TV
+#if !TARGET_OS_TV && !TARGET_OS_OSX
         _config.directUSBVideoChannel = [USBStreamTunnel openVideoForSessionID:_config.usbTunnelSessionID];
         if (self.cancelled) return NO;
         if (!_config.directUSBVideoChannel) {

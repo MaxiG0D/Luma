@@ -7,7 +7,9 @@
 //
 
 #import "IdManager.h"
+#if !TARGET_OS_OSX
 #import "AppDelegate.h"
+#endif
 #import "TemporaryHost.h"
 #import "TemporaryApp.h"
 #import "VoidLink-Swift.h"

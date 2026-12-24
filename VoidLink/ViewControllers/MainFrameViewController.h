@@ -47,6 +47,26 @@
 
 - (void)expandSettingsView;
 - (void)closeSettingViewAnimated:(BOOL)anaimated;
+- (void)openLumaSettings;
+- (void)openGameProfileSeletorWithAnimated:(bool)animated NS_SWIFT_NAME(openGameProfileSelector(animated:));
+#if !TARGET_OS_TV
+- (NSArray<TemporaryHost *> *)lumaHostsSnapshot;
+NS_ASSUME_NONNULL_BEGIN
+- (nullable UIImage *)lumaBoxArtForApp:(TemporaryApp *)app;
+- (void)lumaRefreshAppsForHost:(TemporaryHost *)host;
+- (void)lumaPairHost:(TemporaryHost *)host;
+- (void)lumaWakeHost:(TemporaryHost *)host;
+- (void)lumaLaunchOrSelectApp:(TemporaryApp *)app;
+- (void)lumaQuitRunningAppForHost:(TemporaryHost *)host;
+- (void)lumaShowAppContextMenu:(TemporaryApp *)app;
+- (void)lumaShowHostContextMenu:(TemporaryHost *)host;
+- (void)lumaOpenHostSettings:(TemporaryHost *)host;
+NS_ASSUME_NONNULL_END
+- (void)lumaAddHost;
+- (void)lumaShowUSBHosts;
+- (void)lumaShowHelp;
+- (NSInteger)lumaDetectedUSBHostCount;
+#endif
 - (void)reloadStreamConfig:(TemporaryApp *)app;
 - (bool)isIPhonePortrait;
 - (bool)isInAppView;

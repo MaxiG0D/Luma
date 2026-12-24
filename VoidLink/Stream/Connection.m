@@ -12,15 +12,19 @@
 #import "Connection.h"
 #import "Plot.h"
 #import "Utils.h"
+#if !TARGET_OS_OSX
 #import "AppDelegate.h"
+#endif
 #import "TemporaryHost.h"
 #import "TemporaryApp.h"
 #import "VoidLink-Swift.h"
 
 #import <VideoToolbox/VideoToolbox.h>
 
+#if !TARGET_OS_OSX
 #define SDL_MAIN_HANDLED
 #import <SDL.h>
+#endif
 
 #include "Limelight.h"
 #include "opus_multistream.h"
@@ -44,16 +48,20 @@
     NSString *_diagnosticSessionID;
     dispatch_source_t _diagnosticTimer;
     BOOL _diagnosticRunning; // Protected by initLock.
+#if !TARGET_OS_OSX
     FoundationClipboardSession *_clipboardSession;
 #endif
-#if TARGET_OS_TV
+#endif
+#if TARGET_OS_TV || TARGET_OS_OSX
     BOOL _audioPlaybackTerminated;
 #endif
 }
 
 static NSLock* initLock;
 #if !TARGET_OS_TV
+#if !TARGET_OS_OSX
 static FoundationClipboardSession *activeClipboardSession;
+#endif
 
 #if !TARGET_OS_TV
 static unsigned short ETMapRemotePort(void* context, unsigned short port, int isTcp) {
@@ -61,11 +69,13 @@ static unsigned short ETMapRemotePort(void* context, unsigned short port, int is
 }
 #endif
 
+#if !TARGET_OS_OSX
 static void ClClipboardData(const unsigned char *data, int length) {
     @autoreleasepool {
         [activeClipboardSession receiveData:[NSData dataWithBytes:data length:(NSUInteger)length]];
     }
 }
+#endif
 #endif
 static OpusMSDecoder* opusDecoder;
 static id<ConnectionCallbacks> _callbacks;
@@ -76,7 +86,9 @@ static video_stats_t lastVideoStats;
 static NSLock* videoStatsLock;
 static uint64_t lastRenderedInterpolatedFrameCount;
 
+#if !TARGET_OS_OSX
 static SDL_AudioDeviceID audioDevice;
+#endif
 static OPUS_MULTISTREAM_CONFIGURATION audioConfig;
 static void* audioBuffer;
 static float volume = 1.0;
@@ -286,6 +298,36 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit)
 int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, void* context, int flags)
 {
     int err;
+#if TARGET_OS_OSX
+    audioConfig = *opusConfig;
+    audioFrameSize = opusConfig->samplesPerFrame * sizeof(float) * opusConfig->channelCount;
+    audioBuffer = malloc(audioFrameSize);
+    if (audioBuffer == NULL) {
+        Log(LOG_E, @"Failed to allocate audio frame buffer");
+        ArCleanup();
+        return -1;
+    }
+
+    opusDecoder = opus_multistream_decoder_create(opusConfig->sampleRate,
+                                                  opusConfig->channelCount,
+                                                  opusConfig->streams,
+                                                  opusConfig->coupledStreams,
+                                                  opusConfig->mapping,
+                                                  &err);
+    if (opusDecoder == NULL) {
+        Log(LOG_E, @"Failed to create Opus decoder");
+        ArCleanup();
+        return -1;
+    }
+
+    useSystemAudioEngine = true;
+    DataManager* dataMan = [[DataManager alloc] init];
+    TemporarySettings* tempSettings = [dataMan getSettings];
+    [Connection setAudioBufferLimitMs:tempSettings.audioBufferLimitMs.intValue];
+    audioSessionInterrupted = false;
+    AudioEngineInit(audioConfig.sampleRate, audioConfig.channelCount);
+    return 0;
+#else
     SDL_AudioSpec want, have;
     
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) < 0) {
@@ -403,6 +445,7 @@ int ArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, v
 #endif
 
     return 0;
+#endif
 }
 
 void ArCleanup(void)
@@ -415,7 +458,16 @@ void ArCleanup(void)
         opus_multistream_decoder_destroy(opusDecoder);
         opusDecoder = NULL;
     }
-    
+#if TARGET_OS_OSX
+    [audioPlayerNode stop];
+    [audioEngine stop];
+    audioPlayerNode = nil;
+    audioEngine = nil;
+    if (audioBuffer != NULL) {
+        free(audioBuffer);
+        audioBuffer = NULL;
+    }
+#else
     if (audioDevice != 0) {
         SDL_CloseAudioDevice(audioDevice);
         audioDevice = 0;
@@ -427,6 +479,7 @@ void ArCleanup(void)
     }
     
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
+#endif
 }
 
 + (void)setVolume:(float)linearVolume{
@@ -525,13 +578,18 @@ void AudioEngineInit(int sampleRate, int channelCount) {
 }
 
 + (void)logSysAudioPlaybackLatency {
+#if !TARGET_OS_OSX
     AVAudioSession *session = [AVAudioSession sharedInstance];
+    (void)session;
+#endif
     double queuedMs;
     uint64_t dropped;
     @synchronized (playbackQueueLock) {
         queuedMs = audioConfig.sampleRate > 0 ? 1000.0 * playbackQueuedFrames / audioConfig.sampleRate : 0;
         dropped = playbackDroppedBuffers;
     }
+    (void)queuedMs;
+    (void)dropped;
     /* NSLog(@"[AudioPlayback] latency: actualIO=%.4f, sessionOutput=%.4f, player=%.4f, outputNode=%.4f, outputRate=%.0f, queuedMs=%.1f, dropped=%llu",
           session.IOBufferDuration, session.outputLatency, audioPlayerNode.outputPresentationLatency,
           audioEngine.outputNode.presentationLatency, [audioEngine.outputNode inputFormatForBus:0].sampleRate,
@@ -721,6 +779,7 @@ void ArDecodeAndPlaySample(char* sampleData, int sampleLength)
         }
         
         else{
+#if !TARGET_OS_OSX
             if(volume != 1.0){
                 int totalSamples = decodeLen * audioConfig.channelCount;
                 for (int i = 0; i < totalSamples; i++) {
@@ -737,6 +796,7 @@ void ArDecodeAndPlaySample(char* sampleData, int sampleLength)
                                sizeof(float) * decodeLen * audioConfig.channelCount) < 0) {
                 Log(LOG_E, @"Failed to queue audio sample: %s\n", SDL_GetError());
             }
+#endif
         }
         
     }
@@ -768,7 +828,7 @@ void ClStageFailed(int stage, int errorCode)
 
 void ClConnectionStarted(void)
 {
-#if !TARGET_OS_TV
+#if !TARGET_OS_TV && !TARGET_OS_OSX
     [activeClipboardSession start];
     /* Diagnostics disabled: [VLEasyTierStabilityLog recordEvent:@"CONNECTED" details:@"source=moonlight"] */;
 
@@ -778,7 +838,7 @@ void ClConnectionStarted(void)
 
 void ClConnectionTerminated(int errorCode)
 {
-#if !TARGET_OS_TV
+#if !TARGET_OS_TV && !TARGET_OS_OSX
     // Queue clipboard/UI cleanup without delaying the stream's termination callback.
     [activeClipboardSession stopWithCompletion:nil];
     /* Diagnostics disabled: [VLEasyTierStabilityLog recordEvent:@"TERMINATED" details:[NSString stringWithFormat:@"error=%d auto_resume=false", errorCode]] */;
@@ -897,7 +957,7 @@ void ClDs5HapticsIrV2(const LI_DS5_HAPTICS_IR_FRAME_V2* frame)
     if (_diagnosticTimer) { dispatch_source_cancel(_diagnosticTimer); _diagnosticTimer = nil; }
     /* Diagnostics disabled: [VLEasyTierStabilityLog recordEvent:@"CLEANUP_BEGIN" details:@"waiting_for=LiStopConnection"] */;
 #endif
-#if TARGET_OS_TV
+#if TARGET_OS_TV || TARGET_OS_OSX
     _audioPlaybackTerminated = YES;
 #endif
     // Interrupt any action blocking LiStartConnection(). This is
@@ -940,7 +1000,7 @@ void ClDs5HapticsIrV2(const LI_DS5_HAPTICS_IR_FRAME_V2* frame)
             [initLock unlock];
         });
     };
-#if !TARGET_OS_TV
+#if !TARGET_OS_TV && !TARGET_OS_OSX
     if (_clipboardSession) {
         // Run cleanup on main without blocking this callback thread. Only
         // schedule common-c destruction once clipboard senders have stopped.
@@ -953,7 +1013,7 @@ void ClDs5HapticsIrV2(const LI_DS5_HAPTICS_IR_FRAME_V2* frame)
 #endif
 }
 
-#if TARGET_OS_TV
+#if TARGET_OS_TV || TARGET_OS_OSX
 - (void)handlePlaybackConfigurationChange:(NSNotification *)notification {
     AVAudioEngine *changedEngine = audioEngine;
     if ([notification.name isEqualToString:AVAudioEngineConfigurationChangeNotification]
@@ -973,16 +1033,19 @@ void ClDs5HapticsIrV2(const LI_DS5_HAPTICS_IR_FRAME_V2* frame)
         BOOL started = audioEngine.isRunning || [audioEngine startAndReturnError:&error];
         if (started) [audioPlayerNode play];
         audioSessionInterrupted = false;
-        // NSLog(@"[AudioPlayback] route recovery: started=%d, error=%@, outputs=%@", started, error,
-              // [AVAudioSession sharedInstance].currentRoute.outputs);
         if (!started) {
+#if TARGET_OS_OSX
+            NSLog(@"[AudioPlayback] route recovery failed: error=%@", error);
+#else
             NSLog(@"[AudioPlayback] route recovery failed: error=%@, outputs=%@", error,
                   [AVAudioSession sharedInstance].currentRoute.outputs);
+#endif
         }
     });
 }
 #endif
 
+#if !TARGET_OS_OSX
 - (void)handleAudioSessionInterruption:(NSNotification *)notification {
     NSDictionary *info = notification.userInfo;
     AVAudioSessionInterruptionType type =
@@ -1003,6 +1066,7 @@ void ClDs5HapticsIrV2(const LI_DS5_HAPTICS_IR_FRAME_V2* frame)
             break;
     }
 }
+#endif
 
 -(id) initWithConfig:(StreamConfiguration*)config renderer:(VideoDecoderRenderer*)myRenderer connectionCallbacks:(id<ConnectionCallbacks>)callbacks
 {
@@ -1011,7 +1075,9 @@ void ClDs5HapticsIrV2(const LI_DS5_HAPTICS_IR_FRAME_V2* frame)
     _directUSBVideoChannel = config.directUSBVideoChannel;
     // _diagnosticSessionID = [config.diagnosticSessionID copy];
     _etRecoveryActivity = [[EasyTierNetworkManager shared] beginCriticalActivity:@"stream_connection"];
+#if !TARGET_OS_OSX
     _clipboardSession = [[FoundationClipboardSession alloc] initWithConfig:config];
+#endif
 #endif
 
     // Use a lock to ensure that only one thread is initializing
@@ -1135,7 +1201,7 @@ void ClDs5HapticsIrV2(const LI_DS5_HAPTICS_IR_FRAME_V2* frame)
     _clCallbacks.stageComplete = ClStageComplete;
     _clCallbacks.stageFailed = ClStageFailed;
     _clCallbacks.connectionStarted = ClConnectionStarted;
-#if !TARGET_OS_TV
+#if !TARGET_OS_TV && !TARGET_OS_OSX
     _clCallbacks.clipboardData = ClClipboardData;
 #endif
     _clCallbacks.connectionTerminated = ClConnectionTerminated;
@@ -1156,14 +1222,21 @@ void ClDs5HapticsIrV2(const LI_DS5_HAPTICS_IR_FRAME_V2* frame)
         // _clCallbacks.ds5HapticsIrV2 = ClDs5HapticsIrV2;
     }
 
+#if !TARGET_OS_OSX
     [[NSNotificationCenter defaultCenter] addObserver:self
            selector:@selector(handleAudioSessionInterruption:)
                name:AVAudioSessionInterruptionNotification
              object:nil];
+#endif
 #if TARGET_OS_TV
     for (NSNotificationName name in @[AVAudioEngineConfigurationChangeNotification, AVAudioSessionRouteChangeNotification]) {
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(handlePlaybackConfigurationChange:) name:name object:nil];
     }
+#elif TARGET_OS_OSX
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(handlePlaybackConfigurationChange:)
+                                                 name:AVAudioEngineConfigurationChangeNotification
+                                               object:nil];
 #endif
     
 #if !TARGET_OS_TV
@@ -1175,7 +1248,7 @@ void ClDs5HapticsIrV2(const LI_DS5_HAPTICS_IR_FRAME_V2* frame)
 -(void) main
 {
     [initLock lock];
-#if !TARGET_OS_TV
+#if !TARGET_OS_TV && !TARGET_OS_OSX
     activeClipboardSession = _clipboardSession;
     if (_directUSBVideoChannel) {
         LI_VIDEO_TRANSPORT transport = [_directUSBVideoChannel videoTransport];
@@ -1204,7 +1277,9 @@ void ClDs5HapticsIrV2(const LI_DS5_HAPTICS_IR_FRAME_V2* frame)
     [initLock unlock];
 }
 
+#if !TARGET_OS_TV && !TARGET_OS_OSX
 #include "../../Integrations/EasyTier/Diagnostics/StreamDiagnostics.inc"
+#endif
 
 - (void)dealloc {
 #if !TARGET_OS_TV

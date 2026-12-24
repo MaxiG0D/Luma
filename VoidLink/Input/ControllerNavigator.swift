@@ -465,6 +465,19 @@ final class ControllerNavigator: NSObject {
         controllerMouseTimer?.clean()
     }
 
+#if !os(tvOS)
+    static func toggleControllerMouseFromLuma() -> Bool {
+        if radialMenuState == .mouseModeEnabled {
+            radialMenuState = .main
+            stopControllerMouseTimer()
+            return false
+        } else {
+            radialMenuState = .mouseModeEnabled
+            return true
+        }
+    }
+#endif
+
     private static func swappedFaceButtonIfNeeded(_ button: ControllerElement, swapABXY: Bool) -> ControllerElement {
         guard swapABXY else { return button }
         switch button {
@@ -660,6 +673,18 @@ final class ControllerNavigator: NSObject {
         navigationTimer?.clean()
         ControllerUtil.stopListeningPrimaryController()
         if let mainFrameVC = radialMenuDelegate as? MainFrameViewController {
+#if !os(tvOS)
+            if mainFrameVC.isStreaming() {
+                DispatchQueue.main.async {
+                    radialMenuView?.dismiss()
+                    radialMenuView = nil
+                    radialMenuButtonPressed = false
+                    radialMenuDelayTimer?.clean()
+                    StreamFrameViewController.sharedInstance()?.presentLumaStreamMenu()
+                }
+                return
+            }
+#endif
             let streamFrameVC = StreamFrameViewController.sharedInstance()
             let showRadialMenu = mainFrameVC.isStreaming() ? streamFrameVC?.hasNoPresentedVC == true : (mainFrameVC.hasNoPresentedVC || mainFrameVC.presentedViewController is LoadingFrameViewController)
             

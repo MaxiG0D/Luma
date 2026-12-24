@@ -74,14 +74,24 @@
     }
 }
 
-- (void) finishPairing:(UIBackgroundTaskIdentifier)bgId
+#if TARGET_OS_OSX
+typedef NSUInteger VLBackgroundTaskIdentifier;
+#define VLBackgroundTaskInvalid ((VLBackgroundTaskIdentifier)0)
+#else
+typedef UIBackgroundTaskIdentifier VLBackgroundTaskIdentifier;
+#define VLBackgroundTaskInvalid UIBackgroundTaskInvalid
+#endif
+
+- (void) finishPairing:(VLBackgroundTaskIdentifier)bgId
            forResponse:(HttpResponse*)resp
      withFallbackError:(NSString*)errorMsg {
     [_httpManager executeRequestSynchronously:[HttpRequest requestWithUrlRequest:[_httpManager newUnpairRequest]]];
 
-    if (bgId != UIBackgroundTaskInvalid) {
+#if !TARGET_OS_OSX
+    if (bgId != VLBackgroundTaskInvalid) {
         [[UIApplication sharedApplication] endBackgroundTask:bgId];
     }
+#endif
 
     if (![resp isStatusOk]) {
         // Use the response error if the request failed
@@ -91,10 +101,12 @@
     [_callback pairFailed:errorMsg];
 }
 
-- (void) finishPairing:(UIBackgroundTaskIdentifier)bgId withSuccess:(NSData*)derCertBytes {
-    if (bgId != UIBackgroundTaskInvalid) {
+- (void) finishPairing:(VLBackgroundTaskIdentifier)bgId withSuccess:(NSData*)derCertBytes {
+#if !TARGET_OS_OSX
+    if (bgId != VLBackgroundTaskInvalid) {
         [[UIApplication sharedApplication] endBackgroundTask:bgId];
     }
+#endif
 
     [_callback pairSuccessful:derCertBytes];
 }
@@ -105,9 +117,13 @@
 
     // Start a background task to help prevent the app from being killed
     // while pairing is in progress.
-    UIBackgroundTaskIdentifier bgId = [[UIApplication sharedApplication] beginBackgroundTaskWithName:@"Pairing PC" expirationHandler:^{
+#if TARGET_OS_OSX
+    VLBackgroundTaskIdentifier bgId = VLBackgroundTaskInvalid;
+#else
+    VLBackgroundTaskIdentifier bgId = [[UIApplication sharedApplication] beginBackgroundTaskWithName:@"Pairing PC" expirationHandler:^{
         Log(LOG_W, @"Background pairing time has expired!");
     }];
+#endif
 
     NSData* salt = [Utils randomBytes:16];
     NSData* saltedPIN = [self concatData:salt with:[PIN dataUsingEncoding:NSUTF8StringEncoding]];

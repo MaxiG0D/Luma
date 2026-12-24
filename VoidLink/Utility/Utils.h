@@ -25,7 +25,9 @@ FOUNDATION_EXPORT NSString *const deviceName;
 + (NSData*) randomBytes:(NSInteger)length;
 + (NSString*) bytesToHex:(NSData*)data;
 + (NSData*) hexToBytes:(NSString*) hex;
+#if !TARGET_OS_OSX
 + (void) addHelpOptionToDialog:(UIAlertController*)dialog;
+#endif
 + (BOOL) isActiveNetworkVPN;
 + (BOOL) parseAddressPortString:(NSString*)addressPort address:(NSRange*)address port:(NSRange*)port;
 + (NSString*) addressPortStringToAddress:(NSString*)addressPort NS_SWIFT_NAME(addressWithoutPort(_:));

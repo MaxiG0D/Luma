@@ -1,0 +1,17 @@
+//
+//  LumaMac-Prefix.pch
+//  Luma macOS
+//
+
+#import <Availability.h>
+#include <TargetConditionals.h>
+
+#ifdef __OBJC__
+#import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
+#import <CoreData/CoreData.h>
+#import <QuartzCore/QuartzCore.h>
+#import "Logger.h"
+#endif
+
+#import "MetalConfig.h"

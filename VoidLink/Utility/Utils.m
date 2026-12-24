@@ -13,6 +13,9 @@
 #include <netdb.h>
 #import <AVFoundation/AVFoundation.h>
 #import <VideoToolbox/VideoToolbox.h>
+#if TARGET_OS_OSX
+#import <AppKit/AppKit.h>
+#endif
 #import "LocalizationHelper.h"
 
 @implementation Utils
@@ -69,10 +72,15 @@ NSString *const deviceName = @"roth";
 
 #if !TARGET_OS_TV
 + (void) launchUrl:(NSString*)urlString {
+#if TARGET_OS_OSX
+    [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:urlString]];
+#else
     [[UIApplication sharedApplication] openURL:[NSURL URLWithString:urlString] options:@{} completionHandler:nil];
+#endif
 }
 #endif
 
+#if !TARGET_OS_OSX
 + (void) addHelpOptionToDialog:(UIAlertController*)dialog {
     return;/*
 #if !TARGET_OS_TV
@@ -83,6 +91,7 @@ NSString *const deviceName = @"roth";
 #endif
  */
 }
+#endif
 
 + (BOOL) parseAddressPortString:(NSString*)addressPort address:(NSRange*)address port:(NSRange*)port {
     if (![addressPort containsString:@":"]) {
@@ -159,8 +168,23 @@ NSString *const deviceName = @"roth";
     }
 }
 
-+ (bool)hdrSupported{
++ (bool)hdrSupported {
+#if TARGET_OS_OSX
+    if (!VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)) {
+        return false;
+    }
+    if (![NSThread isMainThread]) {
+        return true;
+    }
+    for (NSScreen *screen in [NSScreen screens]) {
+        if (screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1.0) {
+            return true;
+        }
+    }
+    return false;
+#else
     return VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC) && (AVPlayer.availableHDRModes & AVPlayerHDRModeHDR10);
+#endif
 }
 
 @end

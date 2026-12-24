@@ -61,6 +61,9 @@
 #endif
 
 static const int USBStreamMaxBitrateKbps = 240000;
+#if !TARGET_OS_TV
+static NSString *const LumaHomeStateDidChangeNotification = @"LumaHomeStateDidChangeNotification";
+#endif
 
 static NSArray<UIBarButtonItem *> *VLBarButtonItems(UIBarButtonItem *first, UIBarButtonItem *second) {
     NSMutableArray<UIBarButtonItem *> *items = [NSMutableArray arrayWithCapacity:2];
@@ -118,6 +121,9 @@ static NSArray<UIBarButtonItem *> *VLBarButtonItems(UIBarButtonItem *first, UIBa
     NSTimer *_foregroundHostUpdateTimer;
     
     id _controllerConnectObserver;
+#if !TARGET_OS_TV
+    UIViewController *_lumaHomeHostVC;
+#endif
     BOOL _openingDeeplinkHost;
     id _controllerDisconnectObserver;
     UIView* _debugGamepadOverlay;
@@ -269,6 +275,9 @@ static NSMutableSet* hostList;
         };
         if (pairAlert) [pairAlert dismissViewControllerAnimated:YES completion:continueToApps];
         else continueToApps();
+#if !TARGET_OS_TV
+        [self lumaNotifyHomeStateChanged];
+#endif
     });
 }
 
@@ -536,17 +545,38 @@ static NSMutableSet* hostList;
     self.sortedAppList = nil;
     
     // [self.collectionView removeFromSuperview]; // necessary for new scroll host view reloading mechanism
+#if !TARGET_OS_TV
+    if (_lumaHomeHostVC != nil) {
+        self.hostCollectionVC.view.hidden = YES;
+        self.collectionView.hidden = YES;
+        [self.view bringSubviewToFront:_lumaHomeHostVC.view];
+        [self lumaNotifyHomeStateChanged];
+    } else {
+        self.hostCollectionVC.view.hidden = NO;
+        if (![self isStreaming]) {
+            [self.hostCollectionVC refreshVisibleHostCards];
+        }
+        self.collectionView.hidden = YES;
+    }
+#else
     self.hostCollectionVC.view.hidden = NO;
     if (![self isStreaming]) {
         [self.hostCollectionVC refreshVisibleHostCards];
     }
     self.collectionView.hidden = YES;
+#endif
     [self updateTitle];
     [self setHostRightBarButtonItems:[self hostPageRightBarButtonItems]];
     self.revealViewController.mainFrameIsInHostView = true;  // to allow orientation change only in app view, tell top view controller the mainframe is not in host view
     
     if (@available(iOS 13.0, *)){
+#if !TARGET_OS_TV
+        if (_lumaHomeHostVC == nil) {
+            [GamepadNavigationIllustrationHud showInKeyWindow];
+        }
+#else
         [GamepadNavigationIllustrationHud showInKeyWindow];
+#endif
         [ControllerNavigator setUINavigationDelegate:self.isInAppView ? self.hostCollectionVC : self.hostCollectionVC];
         if(ControllerNavigator.radialMenuView.superview) [ControllerNavigator updateRadialMenu];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -565,6 +595,9 @@ static NSMutableSet* hostList;
             [self updateBoxArtCacheForApp:app];
 
             dispatch_async(dispatch_get_main_queue(), ^{
+#if !TARGET_OS_TV
+                [self lumaNotifyHomeStateChanged];
+#endif
                 if (![self isInAppView] || app.host != self->_selectedHost) return;
                 for (UICollectionViewCell* cell in self.collectionView.visibleCells) {
                     for (UIView* view in cell.subviews) {
@@ -611,7 +644,17 @@ static NSMutableSet* hostList;
     [self.collectionView reloadData]; //for new scroll host view reloading mechanism
     // [self.view bringSubviewToFront:self.collectionView];
     self.hostCollectionVC.view.hidden = YES;
+#if !TARGET_OS_TV
+    if (_lumaHomeHostVC != nil) {
+        self.collectionView.hidden = YES;
+        [self.view bringSubviewToFront:_lumaHomeHostVC.view];
+        [self lumaNotifyHomeStateChanged];
+    } else {
+        self.collectionView.hidden = NO;
+    }
+#else
     self.collectionView.hidden = NO;
+#endif
     self.collectionView.backgroundColor = ThemeManager.hostViewBackgroundColor;
     //self.view.backgroundColor = [ThemeManager appBackgroundColor];
 
@@ -1131,7 +1174,13 @@ static NSMutableSet* hostList;
     
     self.navigationController.navigationBar.hidden = true;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+#if !TARGET_OS_TV
+        if (self->_lumaHomeHostVC == nil) {
+            self.navigationController.navigationBar.hidden = false;
+        }
+#else
         self.navigationController.navigationBar.hidden = false;
+#endif
     });
     
     launchedApp = app;
@@ -1548,10 +1597,28 @@ static NSMutableSet* hostList;
 }
 
 
+- (void)openLumaSettings {
+#if !TARGET_OS_TV
+    if (self.presentedViewController != nil) {
+        return;
+    }
+    LumaSettingsViewController *settingsVC = [[LumaSettingsViewController alloc] initWithMainFrameViewController:self];
+    [self presentViewController:settingsVC animated:YES completion:nil];
+#endif
+}
+
 - (void)expandSettingsView { //simulate pressing the setting button, called from setting view controller.
+#if !TARGET_OS_TV
+    if (self.isStreaming) {
+        [streamFrameViewController presentLumaStreamMenu];
+    } else {
+        [self openLumaSettings];
+    }
+#else
     if (currentPosition == FrontViewPositionLeft) {
         [[self revealViewController] revealToggleAnimated:YES];
     }
+#endif
 }
 
 - (void)closeSettingViewAnimated:(BOOL)anaimated { //simulate pressing the setting button, called from setting view controller.
@@ -2253,13 +2320,19 @@ static NSMutableSet* hostList;
 
     // Set the side bar button action. When it's tapped, it'll show the sidebar.
 
+#if !TARGET_OS_TV
+    [_settingsButton setTarget:self];
+    [_settingsButton setAction:@selector(openLumaSettings)];
+#else
     [_settingsButton setTarget:self.revealViewController];
     [_settingsButton setAction:@selector(revealToggle:)];
+#endif
     if (@available(iOS 13.0, *)) {
         [_settingsButton setTitle:nil];
         CGFloat symbolSize = PublicUtils.isTVOS ? 34 : (PublicUtils.liquidGlassEnabled ? 18 : 23);
         UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:symbolSize weight:PublicUtils.isTVOS ? UIImageSymbolWeightRegular : UIImageSymbolWeightMedium ];
-        UIImage *image = [[UIImage systemImageNamed:@"sidebar.left" withConfiguration:config] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+        NSString *settingsSymbol = PublicUtils.isTVOS ? @"sidebar.left" : @"gearshape";
+        UIImage *image = [[UIImage systemImageNamed:settingsSymbol withConfiguration:config] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
         [_settingsButton setImage:image];
         _settingsButton.imageInsets = PublicUtils.liquidGlassEnabled
         ? UIEdgeInsetsMake(0, 0, 0, 0.55)
@@ -2456,8 +2529,7 @@ static NSMutableSet* hostList;
     [self setupNavBar];
     
 #if !TARGET_OS_TV
-    // Set the gesture
-    [self.view addGestureRecognizer:self.revealViewController.panGestureRecognizer];
+    // Disabled legacy SWRevealViewController edge drawer; Luma uses a native sheet / unified overlay.
 #else
     // Restore focus on the selected app on view controller pop navigation
     self.restoresFocusAfterTransition = NO;
@@ -2559,6 +2631,9 @@ static NSMutableSet* hostList;
     
     [IAPManager.shared fetchProducts];
     [GenericUtils handleAddOnProductPurchaseIntentFor:AddOnProductPencilProPack];
+#if !TARGET_OS_TV
+    [self installLumaHomeIfNeeded];
+#endif
     
     /*
     if (@available(iOS 15.0, *)) {
@@ -2791,7 +2866,15 @@ static NSMutableSet* hostList;
     // [self setupHostViewTitle];
     // [self reloadScrollHostView]; //remove this for proper test
     [self attachWaterMark];
+#if !TARGET_OS_TV
+    if (@available(iOS 13.0, *)) {
+        if (_lumaHomeHostVC == nil) {
+            [GamepadNavigationIllustrationHud showInKeyWindow];
+        }
+    }
+#else
     if (@available(iOS 13.0, *)) [GamepadNavigationIllustrationHud showInKeyWindow];
+#endif
 
 // #if !TARGET_OS_TV
     
@@ -2808,7 +2891,19 @@ static NSMutableSet* hostList;
     //recordedScreenWidth = CGRectGetWidth([[PublicUtils screenForView:self.viewIfLoaded] bounds]); // Get the screen's bounds (in points), update recorded screen width
 // #endif
     
+#if TARGET_OS_TV
     [self.navigationController setNavigationBarHidden:NO animated:NO];
+#else
+    if (_lumaHomeHostVC != nil) {
+        [self.navigationController setNavigationBarHidden:YES animated:NO];
+        self.hostCollectionVC.view.hidden = YES;
+        self.collectionView.hidden = YES;
+        [self.view bringSubviewToFront:_lumaHomeHostVC.view];
+        [self lumaNotifyHomeStateChanged];
+    } else {
+        [self.navigationController setNavigationBarHidden:NO animated:NO];
+    }
+#endif
     
     // Hide 1px border line
     UIImage* fakeImage = [[UIImage alloc] init];
@@ -2895,7 +2990,11 @@ static NSMutableSet* hostList;
 
     // StreamFrameViewController hides the navigation bar. Restore it before
     // rebuilding the collection views so their first layout uses final safe-area geometry.
+#if TARGET_OS_TV
     [self.navigationController setNavigationBarHidden:NO animated:NO];
+#else
+    [self.navigationController setNavigationBarHidden:(_lumaHomeHostVC != nil) animated:NO];
+#endif
 
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(updateTheme)
@@ -2906,6 +3005,11 @@ static NSMutableSet* hostList;
     
     if(!_settingsViewExpanded){
         for (UIView *subview in self.view.subviews) {
+#if !TARGET_OS_TV
+            if (_lumaHomeHostVC != nil && subview == _lumaHomeHostVC.view) {
+                continue;
+            }
+#endif
             [subview removeFromSuperview]; // 暂时移除所有子视图
         }
     }
@@ -2925,6 +3029,15 @@ static NSMutableSet* hostList;
     [self.view addSubview:self.collectionView];
     [self constrainIPhoneAppViewToSafeArea];
     [self initHostCollection];
+#if !TARGET_OS_TV
+    [self installLumaHomeIfNeeded];
+    if (_lumaHomeHostVC != nil) {
+        self.hostCollectionVC.view.hidden = YES;
+        self.collectionView.hidden = YES;
+        [self.view bringSubviewToFront:_lumaHomeHostVC.view];
+        [self lumaNotifyHomeStateChanged];
+    }
+#endif
     if(!_enteredAppView) [self switchToHostView];
     else if (@available(iOS 13.0, *)) [ControllerNavigator setUINavigationDelegate:self];
     
@@ -2977,6 +3090,9 @@ static NSMutableSet* hostList;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (![self isStreaming]) {
             [self.hostCollectionVC refreshHostCardForHost:host];
+#if !TARGET_OS_TV
+            [self lumaNotifyHomeStateChanged];
+#endif
         }
     });
 }
@@ -3015,6 +3131,7 @@ static NSMutableSet* hostList;
 #if !TARGET_OS_TV
 - (void)usbTunnelOffersDidChange:(NSNotification *)notification {
     [self refreshUSBHostView];
+    [self lumaNotifyHomeStateChanged];
 }
 
 - (void)refreshUSBHostView {
@@ -3120,6 +3237,9 @@ static NSMutableSet* hostList;
     
     // Reset state first so we can rediscover hosts that were deleted before
     [_discMan resetDiscoveryState];
+#if !TARGET_OS_TV
+    [self lumaNotifyHomeStateChanged];
+#endif
 }
 
 - (void) updateBoxArtCacheForApp:(TemporaryApp*)app {
@@ -3155,6 +3275,9 @@ static NSMutableSet* hostList;
     [self.collectionView reloadData];
     [self refreshAppCollectionLayout];
     [self refreshAppNavigationHighlight];
+#if !TARGET_OS_TV
+    [self lumaNotifyHomeStateChanged];
+#endif
 }
 
 - (void)refreshAppNavigationHighlight {
@@ -3438,6 +3561,135 @@ static NSMutableSet* hostList;
 
 }
 
+#if !TARGET_OS_TV
+- (UIStatusBarStyle)preferredStatusBarStyle {
+    return UIStatusBarStyleLightContent;
+}
+
+- (void)lumaNotifyHomeStateChanged {
+    if (NSThread.isMainThread) {
+        [NSNotificationCenter.defaultCenter postNotificationName:LumaHomeStateDidChangeNotification object:self];
+    } else {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [NSNotificationCenter.defaultCenter postNotificationName:LumaHomeStateDidChangeNotification object:self];
+        });
+    }
+}
+
+- (void)installLumaHomeIfNeeded {
+    if (_lumaHomeHostVC == nil) {
+        _lumaHomeHostVC = [LumaHomeHostFactory makeViewControllerWithMainFrame:self];
+        [self addChildViewController:_lumaHomeHostVC];
+        [_lumaHomeHostVC didMoveToParentViewController:self];
+    }
+    if (_lumaHomeHostVC.view.superview != self.view) {
+        _lumaHomeHostVC.view.translatesAutoresizingMaskIntoConstraints = NO;
+        [self.view addSubview:_lumaHomeHostVC.view];
+        [NSLayoutConstraint activateConstraints:@[
+            [_lumaHomeHostVC.view.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+            [_lumaHomeHostVC.view.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+            [_lumaHomeHostVC.view.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+            [_lumaHomeHostVC.view.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor]
+        ]];
+    }
+    [self.view bringSubviewToFront:_lumaHomeHostVC.view];
+    self.hostCollectionVC.view.hidden = YES;
+    self.collectionView.hidden = YES;
+    if (@available(iOS 13.0, *)) {
+        UIUserInterfaceStyle style = ThemeManager.overrideUserInterfaceStyle;
+        self.overrideUserInterfaceStyle = style;
+        self.navigationController.overrideUserInterfaceStyle = style;
+    }
+    [self.navigationController setNavigationBarHidden:YES animated:NO];
+}
+
+- (NSArray<TemporaryHost *> *)lumaHostsSnapshot {
+    @synchronized (hostList) {
+        return [[hostList allObjects] sortedArrayUsingSelector:@selector(compareName:)];
+    }
+}
+
+- (nullable UIImage *)lumaBoxArtForApp:(TemporaryApp *)app {
+    if (!app) return nil;
+    UIImage *cached = [_boxArtCache objectForKey:app];
+    if (cached) return cached;
+    UIImage *loaded = [AppAssetManager loadBoxArtForApp:app];
+    if (loaded && loaded.CGImage) {
+        [_boxArtCache setObject:loaded forKey:app
+                           cost:CGImageGetBytesPerRow(loaded.CGImage) * CGImageGetHeight(loaded.CGImage)];
+    }
+    return loaded;
+}
+
+- (void)lumaRefreshAppsForHost:(TemporaryHost *)host {
+    if (!host) return;
+    _selectedHost = host;
+    [self alreadyPaired];
+}
+
+- (void)lumaPairHost:(TemporaryHost *)host {
+    if (!host) return;
+    [self pairButtonTappedForHost:host];
+}
+
+- (void)lumaWakeHost:(TemporaryHost *)host {
+    if (!host) return;
+    [self wakeupButtonTappedForHost:host];
+}
+
+- (void)lumaLaunchOrSelectApp:(TemporaryApp *)app {
+    if (!app) return;
+    TemporaryApp *running = [self findRunningApp:app.host];
+    if (running == nil || [running.id isEqualToString:app.id]) {
+        [self launchApp:app];
+    } else {
+        [self appClicked:app view:self.view];
+    }
+}
+
+- (void)lumaQuitRunningAppForHost:(TemporaryHost *)host {
+    if (!host) return;
+    TemporaryApp *running = [self findRunningApp:host];
+    if (running) {
+        [self quitApp:running];
+    }
+}
+
+- (void)lumaShowAppContextMenu:(TemporaryApp *)app {
+    if (!app) return;
+    [self appLongClicked:app view:self.view];
+}
+
+- (void)lumaShowHostContextMenu:(TemporaryHost *)host {
+    if (!host) return;
+    [self hostCardLongPressed:host view:self.view];
+}
+
+- (void)lumaOpenHostSettings:(TemporaryHost *)host {
+    if (!host) return;
+    if (@available(iOS 14.0, *)) {
+        NSString *hostAddress = [Utils addressPortStringToAddress:host.activeAddress];
+        [HostSettingsSwiftUI presentForHost:host address:hostAddress from:[self activeViewController] afterMenu:nil];
+    }
+}
+
+- (void)lumaAddHost {
+    [self addHostTapped];
+}
+
+- (void)lumaShowUSBHosts {
+    [self showDetectedUSBHosts];
+}
+
+- (void)lumaShowHelp {
+    [self helpButtonTapped];
+}
+
+- (NSInteger)lumaDetectedUSBHostCount {
+    return (NSInteger)[USBStreamTunnel detectedHosts].count;
+}
+#endif
+
 -(void) unregisterControllerCallbacks:(GCController*) controller
 {
     if (controller != NULL) {
@@ -3452,14 +3704,38 @@ static NSMutableSet* hostList;
     dispatch_async(dispatch_get_main_queue(), ^{
         switch (item) {
             case RadialMenuItemSettings:
+#if !TARGET_OS_TV
+                if (self.isStreaming) {
+                    [self->streamFrameViewController presentLumaStreamMenu];
+                } else {
+                    [self openLumaSettings];
+                }
+#else
                 if(self.isStreaming && !self.settingsViewExpanded) [self->streamFrameViewController expandSettingsView];
                 else [[self revealViewController] revealToggleAnimated:YES];
+#endif
                 break;
             case RadialMenuItemAllSettings:
+#if !TARGET_OS_TV
+                if (self.isStreaming) {
+                    [self->streamFrameViewController presentLumaStreamMenu];
+                } else {
+                    [self openLumaSettings];
+                }
+#else
                 [self.revealViewController allSettingSelected];
+#endif
                 break;
             case RadialMenuItemFavoriteSettings:
+#if !TARGET_OS_TV
+                if (self.isStreaming) {
+                    [self->streamFrameViewController presentLumaStreamMenu];
+                } else {
+                    [self openLumaSettings];
+                }
+#else
                 [self.revealViewController favoriteSettingSelected];
+#endif
                 break;
             case RadialMenuItemGameProfiles:
                 if([GenericUtils isFirstTappingGameProfileSelectorFromMainFrame]){
@@ -3499,7 +3775,15 @@ static NSMutableSet* hostList;
 
 - (void)controllerNavigatorDidSelectSettings {
     dispatch_async(dispatch_get_main_queue(), ^{
+#if !TARGET_OS_TV
+        if (self.isStreaming) {
+            [self->streamFrameViewController presentLumaStreamMenu];
+        } else {
+            [self openLumaSettings];
+        }
+#else
         [[self revealViewController] revealToggleAnimated:YES];
+#endif
     });
 }
 

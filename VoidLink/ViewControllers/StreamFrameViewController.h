@@ -81,7 +81,19 @@ typedef NS_ENUM(NSInteger, TransientHUDPosition) {
 - (bool)shallDisableGyroHotSwitch;
 - (void)loadGameProfileConfigs:(OSCProfile* )profile;
 - (void)openWidgetProfileTableWithPickProfile:(BOOL)pickProfile;
+- (void)openWidgetLayoutTool;
+- (void)bringUpSoftKeyboard;
+- (void)enterPip;
+- (void)disconnectAndQuitApp;
+- (void)toggleStatsOverlay;
+- (void)reConfigStreamViewRealtimeAndReloadSettings:(BOOL)reloadSettings reloadOnscreenWidgets:(BOOL)reloadOnscreenWidgets;
 #if !TARGET_OS_TV
+- (void)presentLumaStreamMenu;
+- (void)dismissLumaStreamMenuIfPresented;
+- (void)reinitiatePrimaryControllerForLuma;
+@property (nonatomic, readonly) BOOL isStatsOverlayEnabled;
+@property (nonatomic, readonly) BOOL isGamepadOverlayEnabled;
+@property (nonatomic, readonly) BOOL isPIPEnabledInSettings;
 - (void)toggleGamepadOverlayWithOverlayEnabled:(BOOL)overlayEnabled API_AVAILABLE(ios(13.0));
 - (void)loadAbstractGamepadOverlayIfNeeded API_AVAILABLE(ios(13.0));
 #endif

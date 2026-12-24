@@ -7,6 +7,9 @@
 //
 
 #import "AppAssetResponse.h"
+#if TARGET_OS_OSX
+#import <AppKit/AppKit.h>
+#endif
 
 @implementation AppAssetResponse
 @synthesize data, statusCode, statusMessage;
@@ -16,8 +19,14 @@
     self.statusMessage = @"App asset has no status message";
     self.statusCode = -1;
 }
+#if TARGET_OS_OSX
+- (NSImage*) getImage {
+    return [[NSImage alloc] initWithData:self.data];
+}
+#else
 - (UIImage*) getImage {
     return [[UIImage alloc] initWithData:self.data];
 }
+#endif
 
 @end

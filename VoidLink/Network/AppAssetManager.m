@@ -36,7 +36,7 @@ static const int MAX_REQUEST_COUNT = 4;
     return filePath;
 }
 
-+ (UIImage*)loadBoxArtForApp:(TemporaryApp*)app {
++ (VLPlatformImage*)loadBoxArtForApp:(TemporaryApp*)app {
     const unsigned long long maxFileBytes = 6ULL * 1024 * 1024;
     const size_t maxPixelSize = 600;
     const size_t maxBitmapBytes = maxPixelSize * maxPixelSize * 4;
@@ -80,7 +80,11 @@ static const int MAX_REQUEST_COUNT = 4;
         CGImageRelease(image);
         return nil;
     }
+#if TARGET_OS_OSX
+    NSImage* result = [[NSImage alloc] initWithCGImage:image size:NSZeroSize];
+#else
     UIImage* result = [UIImage imageWithCGImage:image];
+#endif
     CGImageRelease(image);
     return result;
 }

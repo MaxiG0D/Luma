@@ -334,6 +334,88 @@
 		FBD3495019FF2174002D2A60 /* SettingsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBD3494F19FF2174002D2A60 /* SettingsViewController.swift */; };
 		FBD3495319FF36FB002D2A60 /* SWRevealViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD3495219FF36FB002D2A60 /* SWRevealViewController.m */; };
 		FBD349621A0089F6002D2A60 /* DataManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBD349611A0089F6002D2A60 /* DataManager.swift */; };
+		C1A000020000000000000001 /* LumaTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000001 /* LumaTheme.swift */; };
+		C1A000020000000000000002 /* LumaGamepadRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000002 /* LumaGamepadRouter.swift */; };
+		C1A000020000000000000003 /* LumaSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000003 /* LumaSettingsView.swift */; };
+		C1A000020000000000000004 /* LumaSettingsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000004 /* LumaSettingsViewController.swift */; };
+		C1A000020000000000000005 /* LumaStreamMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000005 /* LumaStreamMenuView.swift */; };
+		C1A000020000000000000006 /* LumaStreamMenuViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000006 /* LumaStreamMenuViewController.swift */; };
+		C1A000020000000000000007 /* LumaShortcutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000007 /* LumaShortcutStore.swift */; };
+		C1A000020000000000000008 /* LumaHomeViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000008 /* LumaHomeViewModel.swift */; };
+		C1A000020000000000000009 /* LumaHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000009 /* LumaHomeView.swift */; };
+		F01000000000000000000010 /* CryptoManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89460619F646E200339C8A /* CryptoManager.m */; };
+		F01000000000000000000011 /* IdManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB53E1421BE5DC4400CD6ECE /* IdManager.m */; };
+		F01000000000000000000012 /* mkcert.c in Sources */ = {isa = PBXBuildFile; fileRef = FB89460719F646E200339C8A /* mkcert.c */; };
+		F01000000000000000000013 /* DataManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBD349611A0089F6002D2A60 /* DataManager.swift */; };
+		F01000000000000000000014 /* TemporaryApp.m in Sources */ = {isa = PBXBuildFile; fileRef = 9832D1351BBCD5C50036EF48 /* TemporaryApp.m */; };
+		F01000000000000000000015 /* TemporaryHost.m in Sources */ = {isa = PBXBuildFile; fileRef = 98D5856C1C0EA79600F6CC00 /* TemporaryHost.m */; };
+		F01000000000000000000016 /* TemporarySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98D5856F1C0ED0E800F6CC00 /* TemporarySettings.swift */; };
+		F01000000000000000000017 /* AppAssetManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD3494219FC9C04002D2A60 /* AppAssetManager.m */; };
+		F01000000000000000000018 /* AppAssetResponse.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD3C1A7E111600872C98 /* AppAssetResponse.m */; };
+		F01000000000000000000019 /* AppAssetRetriever.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD311A7D867C00872C98 /* AppAssetRetriever.m */; };
+		F0100000000000000000001A /* AppListResponse.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD3F1A7E127D00872C98 /* AppListResponse.m */; };
+		F0100000000000000000001B /* ConnectionHelper.m in Sources */ = {isa = PBXBuildFile; fileRef = DC1F5A06206436B20037755F /* ConnectionHelper.m */; };
+		F0100000000000000000001C /* DiscoveryManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB4678F91A55FFAD00377732 /* DiscoveryManager.m */; };
+		F0100000000000000000001D /* DiscoveryWorker.m in Sources */ = {isa = PBXBuildFile; fileRef = FB6549551A57907E001C8F39 /* DiscoveryWorker.m */; };
+		F0100000000000000000001E /* HttpManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461019F646E200339C8A /* HttpManager.m */; };
+		F0100000000000000000001F /* HttpRequest.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD361A7E02DB00872C98 /* HttpRequest.m */; };
+		F01000000000000000000020 /* HttpResponse.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD271A7C84ED00872C98 /* HttpResponse.m */; };
+		F01000000000000000000021 /* MDNSManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461219F646E200339C8A /* MDNSManager.m */; };
+		F01000000000000000000022 /* PairManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461419F646E200339C8A /* PairManager.m */; };
+		F01000000000000000000023 /* ServerInfoResponse.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD391A7E05CE00872C98 /* ServerInfoResponse.m */; };
+		F01000000000000000000024 /* WakeOnLanManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB4678FE1A565DAC00377732 /* WakeOnLanManager.m */; };
+		F01000000000000000000025 /* Connection.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461719F646E200339C8A /* Connection.m */; };
+		F01000000000000000000026 /* FrameInterpolator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F100002FFB000100000001 /* FrameInterpolator.swift */; };
+		F01000000000000000000027 /* StreamConfiguration.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461919F646E200339C8A /* StreamConfiguration.m */; };
+		F01000000000000000000028 /* StreamManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461B19F646E200339C8A /* StreamManager.m */; };
+		F01000000000000000000029 /* VideoBitstreamFormatProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = B82F00000000000000000001 /* VideoBitstreamFormatProbe.swift */; };
+		F0100000000000000000002A /* VideoDecoderRenderer.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461D19F646E200339C8A /* VideoDecoderRenderer.m */; };
+		F0100000000000000000002B /* MetalVideoRenderer.m in Sources */ = {isa = PBXBuildFile; fileRef = 97E20DC82E21647A000D5DCA /* MetalVideoRenderer.m */; };
+		F0100000000000000000002C /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 97E20DCD2E21647A000D5DCA /* Shaders.metal */; };
+		F0100000000000000000002D /* Shaders-Linear.metal in Sources */ = {isa = PBXBuildFile; fileRef = 9777AAF22E2CF7A400D7FBAF /* Shaders-Linear.metal */; };
+		F0100000000000000000002E /* ImGuiPlots.mm in Sources */ = {isa = PBXBuildFile; fileRef = 97E20DED2E2165A5000D5DCA /* ImGuiPlots.mm */; };
+		F0100000000000000000002F /* BandwidthTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 97E20DD52E2164A9000D5DCA /* BandwidthTracker.m */; };
+		F01000000000000000000030 /* FloatBuffer.m in Sources */ = {isa = PBXBuildFile; fileRef = 97E20DD72E2164A9000D5DCA /* FloatBuffer.m */; };
+		F01000000000000000000031 /* Frame.m in Sources */ = {isa = PBXBuildFile; fileRef = 97E20DD92E2164A9000D5DCA /* Frame.m */; };
+		F01000000000000000000032 /* FrameQueue.m in Sources */ = {isa = PBXBuildFile; fileRef = 97E20DDB2E2164A9000D5DCA /* FrameQueue.m */; };
+		F01000000000000000000033 /* Logger.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD1C8E11A8AD71400C6703C /* Logger.m */; };
+		F01000000000000000000034 /* Utils.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89462219F646E200339C8A /* Utils.m */; };
+		F01000000000000000000035 /* LocalizationHelper.m in Sources */ = {isa = PBXBuildFile; fileRef = 84FD0B502C31338D006B5BE5 /* LocalizationHelper.m */; };
+		F01000000000000000000036 /* LocalizationHelperExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E1CDF92C4FE83400547904 /* LocalizationHelperExtension.swift */; };
+		F01000000000000000000037 /* LumaTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000001 /* LumaTheme.swift */; };
+		F01000000000000000000038 /* LumaHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000009 /* LumaHomeView.swift */; };
+		F01000000000000000000039 /* LumaHomeViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000008 /* LumaHomeViewModel.swift */; };
+		F0100000000000000000003A /* LumaGamepadRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000002 /* LumaGamepadRouter.swift */; };
+		F0100000000000000000003B /* LumaShortcutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000007 /* LumaShortcutStore.swift */; };
+		F0100000000000000000003C /* Limelight.xcdatamodeld in Sources */ = {isa = PBXBuildFile; fileRef = FB290D0519B2C406004C83CF /* Limelight.xcdatamodeld */; };
+		F0100000000000000000003D /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 84FD0B532C3134A6006B5BE5 /* Localizable.xcstrings */; };
+		F01000000000000000000043 /* LumaIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000042 /* LumaIcon.icon */; };
+		F01000000000000000000046 /* LumaAV1Parser.c in Sources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000045 /* LumaAV1Parser.c */; };
+		F01000000000000000000049 /* LumaMacMetalView.m in Sources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000048 /* LumaMacMetalView.m */; };
+		F0100000000000000000004B /* LumaMacCoreDataStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0100000000000000000004A /* LumaMacCoreDataStack.swift */; };
+		F0100000000000000000004D /* LumaMacShims.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0100000000000000000004C /* LumaMacShims.swift */; };
+		F0100000000000000000004F /* LumaMacSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0100000000000000000004E /* LumaMacSettingsStore.swift */; };
+		F01000000000000000000051 /* LumaMacKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000050 /* LumaMacKeyboard.swift */; };
+		F01000000000000000000053 /* LumaMacGamepad.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000052 /* LumaMacGamepad.swift */; };
+		F01000000000000000000055 /* LumaMacHostCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000054 /* LumaMacHostCoordinator.swift */; };
+		F01000000000000000000057 /* LumaMacStreamSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000056 /* LumaMacStreamSession.swift */; };
+		F01000000000000000000059 /* LumaMacStreamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000058 /* LumaMacStreamView.swift */; };
+		F0100000000000000000005B /* LumaMacStreamContainerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0100000000000000000005A /* LumaMacStreamContainerView.swift */; };
+		F0100000000000000000005D /* LumaMacSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0100000000000000000005C /* LumaMacSettingsView.swift */; };
+		F0100000000000000000005F /* LumaMacSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0100000000000000000005E /* LumaMacSheets.swift */; };
+		F01000000000000000000061 /* LumaMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000060 /* LumaMacApp.swift */; };
+		F0100000000000000000006D /* FoundationSunUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = E82000000000000000000003 /* FoundationSunUtils.swift */; };
+		F01000000000000000000062 /* libmoonlight-common-macos.a in Frameworks */ = {isa = PBXBuildFile; fileRef = F01000000000000000000002 /* libmoonlight-common-macos.a */; };
+		F01000000000000000000063 /* OpenSSL in Frameworks */ = {isa = PBXBuildFile; productRef = F01000000000000000000008 /* OpenSSL */; };
+		F01000000000000000000064 /* libopus-macos.a in Frameworks */ = {isa = PBXBuildFile; fileRef = F01000000000000000000005 /* libopus-macos.a */; };
+		F01000000000000000000065 /* libxml2.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 9890CF6A203B7EE1006C4B06 /* libxml2.tbd */; };
+		F01000000000000000000066 /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = E7A200000000000000000003 /* libresolv.tbd */; };
+		F01000000000000000000067 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB290CF119B2C406004C83CF /* Foundation.framework */; };
+		F01000000000000000000068 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB290CF319B2C406004C83CF /* CoreGraphics.framework */; };
+		F01000000000000000000069 /* CoreData.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB1A67E421324A1F00507771 /* CoreData.framework */; };
+		F0100000000000000000006A /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E7A200000000000000000001 /* Security.framework */; };
+		F0100000000000000000006B /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E7A200000000000000000002 /* SystemConfiguration.framework */; };
+		F0100000000000000000006C /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9865DC3B2132922E0005B9B9 /* GameController.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -371,6 +453,20 @@
 			proxyType = 2;
 			remoteGlobalIDString = FB1A67EF21324EE300507771;
 			remoteInfo = "moonlight-common-tv";
+		};
+		F01000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98AB2E7F1CAD46830089BB98 /* moonlight-common.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = DA0000000000000000001006;
+			remoteInfo = "moonlight-common-macos";
+		};
+		F01000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98AB2E7F1CAD46830089BB98 /* moonlight-common.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = DA0000000000000000001007;
+			remoteInfo = "moonlight-common-macos";
 		};
 /* End PBXContainerItemProxy section */
 
@@ -670,6 +766,38 @@
 		FBD3495119FF36FB002D2A60 /* SWRevealViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SWRevealViewController.h; sourceTree = "<group>"; };
 		FBD3495219FF36FB002D2A60 /* SWRevealViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = SWRevealViewController.m; sourceTree = "<group>"; };
 		FBD349611A0089F6002D2A60 /* DataManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = DataManager.swift; path = Database/DataManager.swift; sourceTree = "<group>"; };
+		C1A000010000000000000001 /* LumaTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaTheme.swift; sourceTree = "<group>"; };
+		C1A000010000000000000002 /* LumaGamepadRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaGamepadRouter.swift; sourceTree = "<group>"; };
+		C1A000010000000000000003 /* LumaSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaSettingsView.swift; sourceTree = "<group>"; };
+		C1A000010000000000000004 /* LumaSettingsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaSettingsViewController.swift; sourceTree = "<group>"; };
+		C1A000010000000000000005 /* LumaStreamMenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaStreamMenuView.swift; sourceTree = "<group>"; };
+		C1A000010000000000000006 /* LumaStreamMenuViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaStreamMenuViewController.swift; sourceTree = "<group>"; };
+		C1A000010000000000000007 /* LumaShortcutStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaShortcutStore.swift; sourceTree = "<group>"; };
+		C1A000010000000000000008 /* LumaHomeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaHomeViewModel.swift; sourceTree = "<group>"; };
+		C1A000010000000000000009 /* LumaHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaHomeView.swift; sourceTree = "<group>"; };
+		F01000000000000000000005 /* libopus-macos.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = "libopus-macos.a"; path = libs/opus/lib/macOS/libopus.a; sourceTree = "<group>"; };
+		F01000000000000000000006 /* Luma.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Luma.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F0100000000000000000003E /* LumaMac-Prefix.pch */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "LumaMac-Prefix.pch"; sourceTree = "<group>"; };
+		F0100000000000000000003F /* LumaMac-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "LumaMac-Bridging-Header.h"; sourceTree = "<group>"; };
+		F01000000000000000000040 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
+		F01000000000000000000041 /* LumaMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "LumaMac.entitlements"; sourceTree = "<group>"; };
+		F01000000000000000000042 /* LumaIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = "LumaIcon.icon"; sourceTree = "<group>"; };
+		F01000000000000000000044 /* LumaAV1Parser.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "LumaAV1Parser.h"; sourceTree = "<group>"; };
+		F01000000000000000000045 /* LumaAV1Parser.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = "LumaAV1Parser.c"; sourceTree = "<group>"; };
+		F01000000000000000000047 /* LumaMacMetalView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "LumaMacMetalView.h"; sourceTree = "<group>"; };
+		F01000000000000000000048 /* LumaMacMetalView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "LumaMacMetalView.m"; sourceTree = "<group>"; };
+		F0100000000000000000004A /* LumaMacCoreDataStack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacCoreDataStack.swift"; sourceTree = "<group>"; };
+		F0100000000000000000004C /* LumaMacShims.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacShims.swift"; sourceTree = "<group>"; };
+		F0100000000000000000004E /* LumaMacSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacSettingsStore.swift"; sourceTree = "<group>"; };
+		F01000000000000000000050 /* LumaMacKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacKeyboard.swift"; sourceTree = "<group>"; };
+		F01000000000000000000052 /* LumaMacGamepad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacGamepad.swift"; sourceTree = "<group>"; };
+		F01000000000000000000054 /* LumaMacHostCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacHostCoordinator.swift"; sourceTree = "<group>"; };
+		F01000000000000000000056 /* LumaMacStreamSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacStreamSession.swift"; sourceTree = "<group>"; };
+		F01000000000000000000058 /* LumaMacStreamView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacStreamView.swift"; sourceTree = "<group>"; };
+		F0100000000000000000005A /* LumaMacStreamContainerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacStreamContainerView.swift"; sourceTree = "<group>"; };
+		F0100000000000000000005C /* LumaMacSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacSettingsView.swift"; sourceTree = "<group>"; };
+		F0100000000000000000005E /* LumaMacSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacSheets.swift"; sourceTree = "<group>"; };
+		F01000000000000000000060 /* LumaMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacApp.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -761,6 +889,24 @@
 				FB4679011A57048000377732 /* CoreFoundation.framework in Frameworks */,
 				98181BE92791277400E43572 /* libSDL2.a in Frameworks */,
 				98882A062AF60F7000C5A11C /* libavcodec.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0100000000000000000000B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F01000000000000000000062 /* libmoonlight-common-macos.a in Frameworks */,
+				F01000000000000000000063 /* OpenSSL in Frameworks */,
+				F01000000000000000000064 /* libopus-macos.a in Frameworks */,
+				F01000000000000000000065 /* libxml2.tbd in Frameworks */,
+				F01000000000000000000066 /* libresolv.tbd in Frameworks */,
+				F01000000000000000000067 /* Foundation.framework in Frameworks */,
+				F01000000000000000000068 /* CoreGraphics.framework in Frameworks */,
+				F01000000000000000000069 /* CoreData.framework in Frameworks */,
+				F0100000000000000000006A /* Security.framework in Frameworks */,
+				F0100000000000000000006B /* SystemConfiguration.framework in Frameworks */,
+				F0100000000000000000006C /* GameController.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -885,6 +1031,7 @@
 			children = (
 				98AB2E841CAD46840089BB98 /* libmoonlight-common.a */,
 				FB1A68152132509400507771 /* libmoonlight-common-tv.a */,
+				F01000000000000000000002 /* libmoonlight-common-macos.a */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -928,6 +1075,7 @@
 				FB290CF919B2C406004C83CF /* VoidLink */,
 				FB1A67542132419700507771 /* VoidLink TV */,
 				2A039E572F72892B00546768 /* VoidLinkPreview */,
+				F01000000000000000000007 /* LumaMac */,
 				FB290CF019B2C406004C83CF /* Frameworks */,
 				FB290CEF19B2C406004C83CF /* Products */,
 				2A1F80873042688800E78B24 /* Recovered References */,
@@ -941,6 +1089,7 @@
 				A7000000000000000002 /* VoidLink TV.app */,
 				D33F11000000000000000008 /* VoidLinkTopShelf.appex */,
 				2A039E562F72892B00546768 /* VoidLinkPreview.app */,
+				F01000000000000000000006 /* Luma.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -970,6 +1119,7 @@
 				FB290CF319B2C406004C83CF /* CoreGraphics.framework */,
 				FB290CF519B2C406004C83CF /* UIKit.framework */,
 				FB290CF719B2C406004C83CF /* CoreData.framework */,
+				F01000000000000000000005 /* libopus-macos.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -992,6 +1142,7 @@
 				FB89460E19F646E200339C8A /* Network */,
 				FB89461519F646E200339C8A /* Stream */,
 				FB89461E19F646E200339C8A /* Utility */,
+				C1A000030000000000000001 /* LumaUI */,
 				FB89462319F646E200339C8A /* ViewControllers */,
 				FBD3495F1A004453002D2A60 /* Database */,
 				FB290CFA19B2C406004C83CF /* Supporting Files */,
@@ -1306,6 +1457,50 @@
 			name = Database;
 			sourceTree = "<group>";
 		};
+		C1A000030000000000000001 /* LumaUI */ = {
+			isa = PBXGroup;
+			children = (
+				C1A000010000000000000001 /* LumaTheme.swift */,
+				C1A000010000000000000002 /* LumaGamepadRouter.swift */,
+				C1A000010000000000000003 /* LumaSettingsView.swift */,
+				C1A000010000000000000004 /* LumaSettingsViewController.swift */,
+				C1A000010000000000000005 /* LumaStreamMenuView.swift */,
+				C1A000010000000000000006 /* LumaStreamMenuViewController.swift */,
+				C1A000010000000000000007 /* LumaShortcutStore.swift */,
+				C1A000010000000000000008 /* LumaHomeViewModel.swift */,
+				C1A000010000000000000009 /* LumaHomeView.swift */,
+			);
+			path = LumaUI;
+			sourceTree = "<group>";
+		};
+		F01000000000000000000007 /* LumaMac */ = {
+			isa = PBXGroup;
+			children = (
+				F0100000000000000000003E /* LumaMac-Prefix.pch */,
+				F0100000000000000000003F /* LumaMac-Bridging-Header.h */,
+				F01000000000000000000040 /* Info.plist */,
+				F01000000000000000000041 /* LumaMac.entitlements */,
+				F01000000000000000000042 /* LumaIcon.icon */,
+				F01000000000000000000044 /* LumaAV1Parser.h */,
+				F01000000000000000000045 /* LumaAV1Parser.c */,
+				F01000000000000000000047 /* LumaMacMetalView.h */,
+				F01000000000000000000048 /* LumaMacMetalView.m */,
+				F0100000000000000000004A /* LumaMacCoreDataStack.swift */,
+				F0100000000000000000004C /* LumaMacShims.swift */,
+				F0100000000000000000004E /* LumaMacSettingsStore.swift */,
+				F01000000000000000000050 /* LumaMacKeyboard.swift */,
+				F01000000000000000000052 /* LumaMacGamepad.swift */,
+				F01000000000000000000054 /* LumaMacHostCoordinator.swift */,
+				F01000000000000000000056 /* LumaMacStreamSession.swift */,
+				F01000000000000000000058 /* LumaMacStreamView.swift */,
+				F0100000000000000000005A /* LumaMacStreamContainerView.swift */,
+				F0100000000000000000005C /* LumaMacSettingsView.swift */,
+				F0100000000000000000005E /* LumaMacSheets.swift */,
+				F01000000000000000000060 /* LumaMacApp.swift */,
+			);
+			path = LumaMac;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -1398,6 +1593,27 @@
 			productReference = FB290CEE19B2C406004C83CF /* VoidLink.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F01000000000000000000009 /* Luma macOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0100000000000000000000F /* Build configuration list for PBXNativeTarget "Luma macOS" */;
+			buildPhases = (
+				F0100000000000000000000A /* Sources */,
+				F0100000000000000000000B /* Frameworks */,
+				F0100000000000000000000C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F01000000000000000000004 /* PBXTargetDependency */,
+			);
+			name = "Luma macOS";
+			packageProductDependencies = (
+				F01000000000000000000008 /* OpenSSL */,
+			);
+			productName = "Luma macOS";
+			productReference = F01000000000000000000006 /* Luma.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -1410,6 +1626,9 @@
 				TargetAttributes = {
 					2A039E552F72892B00546768 = {
 						CreatedOnToolsVersion = 26.2;
+					};
+					F01000000000000000000009 = {
+						ProvisioningStyle = Automatic;
 					};
 					FB290CED19B2C406004C83CF = {
 						LastSwiftMigration = 1140;
@@ -1446,6 +1665,7 @@
 			targets = (
 				FB290CED19B2C406004C83CF /* VoidLink */,
 				2A039E552F72892B00546768 /* VoidLinkPreview */,
+				F01000000000000000000009 /* Luma macOS */,
 				A7000000000000000001 /* VoidLink TV */,
 				D33F1100000000000000000A /* VoidLink Top Shelf */,
 			);
@@ -1465,6 +1685,13 @@
 			fileType = archive.ar;
 			path = "libmoonlight-common-tv.a";
 			remoteRef = FB1A68142132509400507771 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		F01000000000000000000002 /* libmoonlight-common-macos.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = "libmoonlight-common-macos.a";
+			remoteRef = F01000000000000000000001 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 /* End PBXReferenceProxy section */
@@ -1504,6 +1731,15 @@
 				8454AC6A2C319BDA00F0A302 /* iPhone.storyboard in Resources */,
 				843667F02D9D7173004A7D7F /* widgetTemplates.bin in Resources */,
 				84FD0B542C3134A6006B5BE5 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0100000000000000000000C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0100000000000000000003D /* Localizable.xcstrings in Resources */,
+				F01000000000000000000043 /* LumaIcon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1699,6 +1935,15 @@
 				E82000000000000000000004 /* FoundationSunUtils.swift in Sources */,
 				D7319C4B31AF000100000002 /* HostSettingsSwiftUI.swift in Sources */,
 				A5E771022FFF100100000002 /* SettingsSwiftUI.swift in Sources */,
+				C1A000020000000000000001 /* LumaTheme.swift in Sources */,
+				C1A000020000000000000002 /* LumaGamepadRouter.swift in Sources */,
+				C1A000020000000000000003 /* LumaSettingsView.swift in Sources */,
+				C1A000020000000000000004 /* LumaSettingsViewController.swift in Sources */,
+				C1A000020000000000000005 /* LumaStreamMenuView.swift in Sources */,
+				C1A000020000000000000006 /* LumaStreamMenuViewController.swift in Sources */,
+				C1A000020000000000000007 /* LumaShortcutStore.swift in Sources */,
+				C1A000020000000000000008 /* LumaHomeViewModel.swift in Sources */,
+				C1A000020000000000000009 /* LumaHomeView.swift in Sources */,
 				C081DBA90000500000000002 /* TipDialogCoordinator.swift in Sources */,
 				A5E771042FFF100100000004 /* SettingsControls.swift in Sources */,
 				A1D500022FFC000100000001 /* authored_haptics_engine.cpp in Sources */,
@@ -1834,6 +2079,73 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F0100000000000000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F01000000000000000000010 /* CryptoManager.m in Sources */,
+				F01000000000000000000011 /* IdManager.m in Sources */,
+				F01000000000000000000012 /* mkcert.c in Sources */,
+				F01000000000000000000013 /* DataManager.swift in Sources */,
+				F01000000000000000000014 /* TemporaryApp.m in Sources */,
+				F01000000000000000000015 /* TemporaryHost.m in Sources */,
+				F01000000000000000000016 /* TemporarySettings.swift in Sources */,
+				F01000000000000000000017 /* AppAssetManager.m in Sources */,
+				F01000000000000000000018 /* AppAssetResponse.m in Sources */,
+				F01000000000000000000019 /* AppAssetRetriever.m in Sources */,
+				F0100000000000000000001A /* AppListResponse.m in Sources */,
+				F0100000000000000000001B /* ConnectionHelper.m in Sources */,
+				F0100000000000000000001C /* DiscoveryManager.m in Sources */,
+				F0100000000000000000001D /* DiscoveryWorker.m in Sources */,
+				F0100000000000000000001E /* HttpManager.m in Sources */,
+				F0100000000000000000001F /* HttpRequest.m in Sources */,
+				F01000000000000000000020 /* HttpResponse.m in Sources */,
+				F01000000000000000000021 /* MDNSManager.m in Sources */,
+				F01000000000000000000022 /* PairManager.m in Sources */,
+				F01000000000000000000023 /* ServerInfoResponse.m in Sources */,
+				F01000000000000000000024 /* WakeOnLanManager.m in Sources */,
+				F01000000000000000000025 /* Connection.m in Sources */,
+				F01000000000000000000026 /* FrameInterpolator.swift in Sources */,
+				F01000000000000000000027 /* StreamConfiguration.m in Sources */,
+				F01000000000000000000028 /* StreamManager.m in Sources */,
+				F01000000000000000000029 /* VideoBitstreamFormatProbe.swift in Sources */,
+				F0100000000000000000002A /* VideoDecoderRenderer.m in Sources */,
+				F0100000000000000000002B /* MetalVideoRenderer.m in Sources */,
+				F0100000000000000000002C /* Shaders.metal in Sources */,
+				F0100000000000000000002D /* Shaders-Linear.metal in Sources */,
+				F0100000000000000000002E /* ImGuiPlots.mm in Sources */,
+				F0100000000000000000002F /* BandwidthTracker.m in Sources */,
+				F01000000000000000000030 /* FloatBuffer.m in Sources */,
+				F01000000000000000000031 /* Frame.m in Sources */,
+				F01000000000000000000032 /* FrameQueue.m in Sources */,
+				F01000000000000000000033 /* Logger.m in Sources */,
+				F01000000000000000000034 /* Utils.m in Sources */,
+				F01000000000000000000035 /* LocalizationHelper.m in Sources */,
+				F01000000000000000000036 /* LocalizationHelperExtension.swift in Sources */,
+				F01000000000000000000037 /* LumaTheme.swift in Sources */,
+				F01000000000000000000038 /* LumaHomeView.swift in Sources */,
+				F01000000000000000000039 /* LumaHomeViewModel.swift in Sources */,
+				F0100000000000000000003A /* LumaGamepadRouter.swift in Sources */,
+				F0100000000000000000003B /* LumaShortcutStore.swift in Sources */,
+				F0100000000000000000003C /* Limelight.xcdatamodeld in Sources */,
+				F01000000000000000000046 /* LumaAV1Parser.c in Sources */,
+				F01000000000000000000049 /* LumaMacMetalView.m in Sources */,
+				F0100000000000000000004B /* LumaMacCoreDataStack.swift in Sources */,
+				F0100000000000000000004D /* LumaMacShims.swift in Sources */,
+				F0100000000000000000004F /* LumaMacSettingsStore.swift in Sources */,
+				F01000000000000000000051 /* LumaMacKeyboard.swift in Sources */,
+				F01000000000000000000053 /* LumaMacGamepad.swift in Sources */,
+				F01000000000000000000055 /* LumaMacHostCoordinator.swift in Sources */,
+				F01000000000000000000057 /* LumaMacStreamSession.swift in Sources */,
+				F01000000000000000000059 /* LumaMacStreamView.swift in Sources */,
+				F0100000000000000000005B /* LumaMacStreamContainerView.swift in Sources */,
+				F0100000000000000000005D /* LumaMacSettingsView.swift in Sources */,
+				F0100000000000000000005F /* LumaMacSheets.swift in Sources */,
+				F01000000000000000000061 /* LumaMacApp.swift in Sources */,
+				F0100000000000000000006D /* FoundationSunUtils.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -1851,6 +2163,11 @@
 			isa = PBXTargetDependency;
 			target = D33F1100000000000000000A /* VoidLink Top Shelf */;
 			targetProxy = D33F11000000000000000012 /* PBXContainerItemProxy */;
+		};
+		F01000000000000000000004 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = "moonlight-common-macos";
+			targetProxy = F01000000000000000000003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1912,7 +2229,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = FRL23UV4N9;
+				DEVELOPMENT_TEAM = NZN9M2VV5J;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
@@ -1931,7 +2248,7 @@
 				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.trzj.VoidLinkPreview;
+				PRODUCT_BUNDLE_IDENTIFIER = com.max.luma.preview;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG VOIDLINK_PREVIEW $(inherited)";
@@ -1962,7 +2279,7 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = FRL23UV4N9;
+				DEVELOPMENT_TEAM = NZN9M2VV5J;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
@@ -1981,7 +2298,7 @@
 				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.trzj.VoidLinkPreview;
+				PRODUCT_BUNDLE_IDENTIFIER = com.max.luma.preview;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "VOIDLINK_PREVIEW $(inherited)";
@@ -2010,7 +2327,7 @@
 				"CODE_SIGN_IDENTITY[sdk=appletvsimulator*]" = "";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = x;
-				DEVELOPMENT_TEAM = FRL23UV4N9;
+				DEVELOPMENT_TEAM = NZN9M2VV5J;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "VoidLink/Limelight-Prefix.pch";
 				HEADER_SEARCH_PATHS = (
@@ -2084,7 +2401,7 @@
 				"CODE_SIGN_IDENTITY[sdk=appletvsimulator*]" = "";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = x;
-				DEVELOPMENT_TEAM = FRL23UV4N9;
+				DEVELOPMENT_TEAM = NZN9M2VV5J;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "VoidLink/Limelight-Prefix.pch";
 				HEADER_SEARCH_PATHS = (
@@ -2153,7 +2470,7 @@
 				CODE_SIGN_ENTITLEMENTS = "VoidLink TV/Top Shelf/TopShelf.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = x;
-				DEVELOPMENT_TEAM = FRL23UV4N9;
+				DEVELOPMENT_TEAM = NZN9M2VV5J;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "VoidLink TV/Top Shelf/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -2181,7 +2498,7 @@
 				CODE_SIGN_ENTITLEMENTS = "VoidLink TV/Top Shelf/TopShelf.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = x;
-				DEVELOPMENT_TEAM = FRL23UV4N9;
+				DEVELOPMENT_TEAM = NZN9M2VV5J;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "VoidLink TV/Top Shelf/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -2254,7 +2571,7 @@
 				SWIFT_OBJC_INTERFACE_HEADER_NAME = "";
 				SWIFT_VERSION = 4.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				VOIDLINK_TV_BUNDLE_ID = com.voidlink.tf.debug10.tvOS;
+				VOIDLINK_TV_BUNDLE_ID = com.max.luma.tvos;
 				__DIAGNOSE_INVALID_DEPLOYMENT_TARGET_AS_ERROR = No;
 			};
 			name = Debug;
@@ -2310,7 +2627,7 @@
 				SWIFT_VERSION = 4.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;
-				VOIDLINK_TV_BUNDLE_ID = com.voidlink.tf.tvOS;
+				VOIDLINK_TV_BUNDLE_ID = com.max.luma.tvos;
 				__DIAGNOSE_INVALID_DEPLOYMENT_TARGET_AS_ERROR = No;
 			};
 			name = Release;
@@ -2323,8 +2640,8 @@
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = x;
-				DEVELOPMENT_TEAM = FRL23UV4N9;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NZN9M2VV5J;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "VoidLink/Limelight-Prefix.pch";
 				GCC_PREPROCESSOR_DEFINITIONS = (
@@ -2349,7 +2666,7 @@
 					"$(PROJECT_DIR)/Limelight/Database",
 				);
 				INFOPLIST_FILE = "VoidLink/Limelight-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = VoidLink;
+				INFOPLIST_KEY_CFBundleDisplayName = Luma;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -2374,10 +2691,10 @@
 					"$(PROJECT_DIR)/libs/SDL2/lib/iOS-Sim",
 					"$(PROJECT_DIR)/libs/FFmpeg/lib/iOS-Sim",
 				);
-				MARKETING_VERSION = 0.0.1;
+				MARKETING_VERSION = 1.0.0;
 				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(PROJECT_DIR)/libs/opus/lib/iOS/libopus.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/libs/opus/lib/iOS-Sim/libopus.a";
-				PRODUCT_BUNDLE_IDENTIFIER = com.voidlink.tf.debug10.iOS;
+				PRODUCT_BUNDLE_IDENTIFIER = com.max.luma;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE = "";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -2398,10 +2715,10 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = x;
-				DEVELOPMENT_TEAM = FRL23UV4N9;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NZN9M2VV5J;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "VoidLink/Limelight-Prefix.pch";
 				HEADER_SEARCH_PATHS = (
@@ -2422,7 +2739,7 @@
 					"$(PROJECT_DIR)/Limelight/Database",
 				);
 				INFOPLIST_FILE = "VoidLink/Limelight-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = VoidLink;
+				INFOPLIST_KEY_CFBundleDisplayName = Luma;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -2447,12 +2764,13 @@
 					"$(PROJECT_DIR)/libs/SDL2/lib/iOS-Sim",
 					"$(PROJECT_DIR)/libs/FFmpeg/lib/iOS-Sim",
 				);
-				MARKETING_VERSION = 0.0.1;
+				MARKETING_VERSION = 1.0.0;
 				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(PROJECT_DIR)/libs/opus/lib/iOS/libopus.a";
 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(PROJECT_DIR)/libs/opus/lib/iOS-Sim/libopus.a";
-				PRODUCT_BUNDLE_IDENTIFIER = com.voidlink.tf.iOS;
+				PRODUCT_BUNDLE_IDENTIFIER = com.max.luma;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE = "";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SKIP_INSTALL = NO;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OBJC_BRIDGING_HEADER = "VoidLink/VoidLink-Bridging-Header.h";
@@ -2461,6 +2779,117 @@
 				SWIFT_SWIFT3_OBJC_INFERENCE = Default;
 				SWIFT_VERSION = 5.0;
 				WRAPPER_EXTENSION = app;
+			};
+			name = Release;
+		};
+		F0100000000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = LumaIcon;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_ENTITLEMENTS = LumaMac/LumaMac.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NZN9M2VV5J;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GCC_PRECOMPILE_PREFIX_HEADER = YES;
+				GCC_PREFIX_HEADER = "LumaMac/LumaMac-Prefix.pch";
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/moonlight-common/moonlight-common-c/src",
+					"$(SDKROOT)/usr/include/libxml2/**",
+					"$(PROJECT_DIR)/libs/opus/include/opus",
+					"$(PROJECT_DIR)/LumaMac",
+					"$(PROJECT_DIR)/VoidLink/Crypto",
+					"$(PROJECT_DIR)/VoidLink/Database",
+					"$(PROJECT_DIR)/VoidLink/Localization",
+					"$(PROJECT_DIR)/VoidLink/Metal",
+					"$(PROJECT_DIR)/VoidLink/Network",
+					"$(PROJECT_DIR)/VoidLink/Stats",
+					"$(PROJECT_DIR)/VoidLink/Stream",
+					"$(PROJECT_DIR)/VoidLink/Utility",
+				);
+				INFOPLIST_FILE = LumaMac/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/libs/opus/lib/macOS",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.max.luma.mac;
+				PRODUCT_MODULE_NAME = LumaMac;
+				PRODUCT_NAME = Luma;
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = "LumaMac/LumaMac-Bridging-Header.h";
+				SWIFT_OBJC_INTERFACE_HEADER_NAME = "VoidLink-Swift.h";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		F0100000000000000000000E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = LumaIcon;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_ENTITLEMENTS = LumaMac/LumaMac.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NZN9M2VV5J;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GCC_PRECOMPILE_PREFIX_HEADER = YES;
+				GCC_PREFIX_HEADER = "LumaMac/LumaMac-Prefix.pch";
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/moonlight-common/moonlight-common-c/src",
+					"$(SDKROOT)/usr/include/libxml2/**",
+					"$(PROJECT_DIR)/libs/opus/include/opus",
+					"$(PROJECT_DIR)/LumaMac",
+					"$(PROJECT_DIR)/VoidLink/Crypto",
+					"$(PROJECT_DIR)/VoidLink/Database",
+					"$(PROJECT_DIR)/VoidLink/Localization",
+					"$(PROJECT_DIR)/VoidLink/Metal",
+					"$(PROJECT_DIR)/VoidLink/Network",
+					"$(PROJECT_DIR)/VoidLink/Stats",
+					"$(PROJECT_DIR)/VoidLink/Stream",
+					"$(PROJECT_DIR)/VoidLink/Utility",
+				);
+				INFOPLIST_FILE = LumaMac/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/libs/opus/lib/macOS",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.max.luma.mac;
+				PRODUCT_MODULE_NAME = LumaMac;
+				PRODUCT_NAME = Luma;
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = "LumaMac/LumaMac-Bridging-Header.h";
+				SWIFT_OBJC_INTERFACE_HEADER_NAME = "VoidLink-Swift.h";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
 		};
@@ -2512,6 +2941,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		F0100000000000000000000F /* Build configuration list for PBXNativeTarget "Luma macOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0100000000000000000000D /* Debug */,
+				F0100000000000000000000E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -2545,6 +2983,11 @@
 			productName = SVGKitSwift;
 		};
 		F74BEF9B2C1A705600224667 /* OpenSSL */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F74BEF9A2C1A705600224667 /* XCRemoteSwiftPackageReference "OpenSSL-Package" */;
+			productName = OpenSSL;
+		};
+		F01000000000000000000008 /* OpenSSL */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = F74BEF9A2C1A705600224667 /* XCRemoteSwiftPackageReference "OpenSSL-Package" */;
 			productName = OpenSSL;

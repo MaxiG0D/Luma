@@ -8,7 +8,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>CFBundleURLName</key>
-			<string>com.voidlink.deeplink</string>
+			<string>com.max.luma.deeplink</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>$(VOIDLINK_DEEPLINK_SCHEME)</string>
@@ -20,7 +20,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>VoidLink</string>
+	<string>Luma</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

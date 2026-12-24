@@ -57,7 +57,7 @@ private enum PencilProInterruptedPurchaseReset {
     }
 }
 
-private let settingsBitrateTable: [Double] = [
+let settingsBitrateTable: [Double] = [
     500, 1_000, 1_500, 2_000, 2_500, 3_000, 4_000, 5_000, 6_000, 7_000,
     8_000, 9_000, 10_000, 11_000, 12_000, 13_000, 14_000, 15_000, 16_000, 17_000,
     18_000, 19_000, 20_000, 21_000, 22_000, 23_000, 24_000, 25_000, 26_000, 27_000,
@@ -1760,7 +1760,7 @@ final class SettingsSession: NSObject, ObservableObject {
     @Published var isStreaming = false
     @Published private(set) var isGameProfileModified = false
     @Published private(set) var isTouchMouseZoomViewportEnabled = false
-    fileprivate let itemRegistry = SettingsItemRegistry()
+    let itemRegistry = SettingsItemRegistry()
     private var itemRegistryCancellable: AnyCancellable?
     private var touchMouseZoomViewportCancellable: AnyCancellable?
 
@@ -1815,7 +1815,17 @@ final class SettingsSession: NSObject, ObservableObject {
     private var pendingInitialSettingsMenuOffsetY: CGFloat?
     private var pendingInitialSettingsMenuOffsetRetryCount = 0
     private var pendingInitialSettingsMenuOffsetRetryScheduled = false
-    fileprivate weak var presentingController: UIViewController?
+    weak var presentingController: UIViewController?
+    weak var lumaMainFrameController: MainFrameViewController?
+    var effectiveMainFrameController: MainFrameViewController? {
+        (presentingController as? SettingsViewController)?.mainFrameViewController ?? lumaMainFrameController
+    }
+    func markGameProfileModified() {
+        isGameProfileModified = true
+    }
+    func applyLiveVolume() {
+        Connection.setVolume(Float(itemRegistry.localVolume.value / 100))
+    }
     fileprivate var tipDialog: TipDialogCoordinator? {
         (presentingController as? SettingsViewController)?.tipDialog
     }
@@ -2795,7 +2805,7 @@ final class SettingsSession: NSObject, ObservableObject {
 
     // MARK: - Controller
 
-    private var hapticEngineOptions: [SettingsPickerOption<Int>] {
+    var hapticEngineOptions: [SettingsPickerOption<Int>] {
         var options: [SettingsPickerOption<Int>] = [
             .init(value: HapticEnginePreference.auto.rawValue, title: "Auto".localized),
             .init(value: HapticEnginePreference.leftRightSwapped.rawValue, title: "L/R Swapped".localized),
@@ -2807,7 +2817,7 @@ final class SettingsSession: NSObject, ObservableObject {
         return options
     }
 
-    private var emulatedControllerTypeOptions: [SettingsPickerOption<Int>] {
+    var emulatedControllerTypeOptions: [SettingsPickerOption<Int>] {
         [
             .init(value: Int(ControllerEmulation.xbox.rawValue), title: "Xbox 360".localized),
             .init(value: Int(ControllerEmulation.ps.rawValue), title: "PS".localized),
@@ -2816,7 +2826,7 @@ final class SettingsSession: NSObject, ObservableObject {
         ]
     }
 
-    private var gyroModeOptions: [SettingsPickerOption<Int>] {
+    var gyroModeOptions: [SettingsPickerOption<Int>] {
         let supportsControllerGyro: Bool
         if #available(iOS 14.0, *) {
             supportsControllerGyro = true
@@ -3215,7 +3225,7 @@ final class SettingsSession: NSObject, ObservableObject {
 
     // MARK: - Gestures
 
-    private var softKeyboardGestureOptions: [SettingsPickerOption<Int>] {
+    var softKeyboardGestureOptions: [SettingsPickerOption<Int>] {
         [
             .init(value: SettingsSoftKeyboardGesture.threeFingerTap.rawValue, title: "3 Finger Tap".localized),
             .init(value: SettingsSoftKeyboardGesture.fourFingerTap.rawValue, title: "4 Finger Tap".localized),
@@ -3224,7 +3234,7 @@ final class SettingsSession: NSObject, ObservableObject {
         ]
     }
 
-    private var streamingEdgeOptions: [SettingsPickerOption<Int>] {
+    var streamingEdgeOptions: [SettingsPickerOption<Int>] {
         [
             .init(value: GestureScreenEdge.left.rawValue, title: "Slide From Left Edge".localized),
             .init(value: GestureScreenEdge.right.rawValue, title: "Slide From Right Edge".localized)
@@ -3672,7 +3682,7 @@ final class SettingsSession: NSObject, ObservableObject {
 
     // MARK: - Experimental
 
-    private var renderingBackendOptions: [SettingsPickerOption<Int>] {
+    var renderingBackendOptions: [SettingsPickerOption<Int>] {
         [
             SettingsPickerOption(
                 value: SettingsRenderingBackend.standard.rawValue,
@@ -4056,8 +4066,8 @@ final class SettingsSession: NSObject, ObservableObject {
         allItemDescriptors.first { $0.id == id }
     }
 
-    private var supportsHEVC: Bool { VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC) }
-    private var supportsAV1: Bool {
+    var supportsHEVC: Bool { VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC) }
+    var supportsAV1: Bool {
         if #available(iOS 16.0, *) { return VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1) }
         return false
     }
@@ -4685,8 +4695,7 @@ final class SettingsSession: NSObject, ObservableObject {
         refreshDynamicResolutionSizeCache(for: window)
         resolutionGeometryRevision &+= 1
 
-        let streaming = (presentingController as? SettingsViewController)?
-            .mainFrameViewController?.isStreaming() ?? isStreaming
+        let streaming = effectiveMainFrameController?.isStreaming() ?? isStreaming
         guard !streaming, let window = window ?? resolutionWindow else { return }
 
         let dataManager = DataManager()
@@ -4926,8 +4935,7 @@ final class SettingsSession: NSObject, ObservableObject {
         defer { isPersistingSettings = false }
 
         if isStreaming,
-           let settingsController = presentingController as? SettingsViewController,
-           let mainFrameController = settingsController.mainFrameViewController {
+           let mainFrameController = effectiveMainFrameController {
             _ = mainFrameController.request(forBitrate: Int(itemRegistry.bitrate.value.rounded()))
         }
 
@@ -5082,10 +5090,7 @@ final class SettingsSession: NSObject, ObservableObject {
     }
 
     private var settingsExpandedInStreamView: Bool {
-        guard let settingsController = presentingController as? SettingsViewController else {
-            return false
-        }
-        return settingsController.mainFrameViewController?.settingsExpandedInStreamView == true
+        return effectiveMainFrameController?.settingsExpandedInStreamView == true
     }
 
     fileprivate func localVolumeChanged() {
@@ -5565,8 +5570,8 @@ final class SettingsSession: NSObject, ObservableObject {
     @objc func applyClosingRuntimeEffects() {
 #if !os(tvOS)
         if loadedRotationMode != rotationMode,
-           let settingsController = presentingController as? SettingsViewController {
-            settingsController.mainFrameViewController?.setNeedsUpdateAllowedOrientation()
+           let mainFrameController = effectiveMainFrameController {
+            mainFrameController.setNeedsUpdateAllowedOrientation()
             if isStreaming {
                 StreamFrameViewController.sharedInstance()?.refreshStreamOrientationPolicy()
             }
@@ -6865,7 +6870,7 @@ private enum SettingsItemDecorationMetrics {
 }
 
 @available(iOS 14.0, tvOS 14.0, *)
-private struct SettingsRootView: View {
+struct SettingsRootView: View {
     @ObservedObject var store: SettingsSession
 
     var body: some View {

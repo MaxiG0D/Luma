@@ -103,7 +103,7 @@ final class FrameInterpolator: NSObject {
         #if targetEnvironment(simulator)
         return false
         #else
-        if #available(iOS 26.0, tvOS 26.0, *) {
+        if #available(iOS 26.0, tvOS 26.0, macOS 26.0, *) {
             VTLowLatencyFrameInterpolationConfiguration.printLimits()
             return VTLowLatencyFrameInterpolationConfiguration.isSupported
         }
@@ -116,7 +116,7 @@ final class FrameInterpolator: NSObject {
         return []
         #else
         guard
-            #available(iOS 26.0, tvOS 26.0, *),
+            #available(iOS 26.0, tvOS 26.0, macOS 26.0, *),
             VTLowLatencyFrameInterpolationConfiguration.isSupported,
             let configuration = VTLowLatencyFrameInterpolationConfiguration(
                 frameWidth: 1280,
@@ -181,7 +181,7 @@ final class FrameInterpolator: NSObject {
         #if targetEnvironment(simulator)
         return false
         #else
-        if #available(iOS 26.0, tvOS 26.0, *) {
+        if #available(iOS 26.0, tvOS 26.0, macOS 26.0, *) {
             let limits = VTLowLatencyFrameInterpolationConfiguration
                 .runtimeDimensionLimits(spatialScaleFactor: 1)
             guard
@@ -202,7 +202,7 @@ final class FrameInterpolator: NSObject {
         #if targetEnvironment(simulator)
         return CMVideoDimensions(width: 0, height: 0)
         #else
-        guard #available(iOS 26.0, tvOS 26.0, *) else {
+        guard #available(iOS 26.0, tvOS 26.0, macOS 26.0, *) else {
             return CMVideoDimensions(width: 0, height: 0)
         }
 
@@ -228,7 +228,7 @@ final class FrameInterpolator: NSObject {
         #if targetEnvironment(simulator)
         return 0
         #else
-        guard #available(iOS 26.0, tvOS 26.0, *) else {
+        guard #available(iOS 26.0, tvOS 26.0, macOS 26.0, *) else {
             return 0
         }
 
@@ -247,7 +247,7 @@ final class FrameInterpolator: NSObject {
 #if targetEnvironment(simulator)
         return CMVideoDimensions(width: 0, height: 0)
 #else
-        guard #available(iOS 26.0, tvOS 26.0, *) else {
+        guard #available(iOS 26.0, tvOS 26.0, macOS 26.0, *) else {
             return CMVideoDimensions(width: 0, height: 0)
         }
         
@@ -432,7 +432,7 @@ final class FrameInterpolator: NSObject {
         return nil
         #else
         guard
-            #available(iOS 26.0, tvOS 26.0, *),
+            #available(iOS 26.0, tvOS 26.0, macOS 26.0, *),
             dimensions.width > 0,
             dimensions.height > 0,
             VTLowLatencyFrameInterpolationConfiguration.isSupported,
@@ -752,7 +752,7 @@ final class FrameInterpolator: NSObject {
         drainPendingFrames()
         return
         #else
-        guard #available(iOS 26.0, tvOS 26.0, *) else {
+        guard #available(iOS 26.0, tvOS 26.0, macOS 26.0, *) else {
             previousInterpolationPixelBuffer = currentInterpolationPixelBuffer
             previousInterpolationPTS = currentPTS
             completion([frame])
@@ -868,7 +868,7 @@ final class FrameInterpolator: NSObject {
 
         resetLocked(keepPendingFrames: true)
 
-        guard #available(iOS 26.0, tvOS 26.0, *) else {
+        guard #available(iOS 26.0, tvOS 26.0, macOS 26.0, *) else {
             return false
         }
 
@@ -1082,7 +1082,7 @@ final class FrameInterpolator: NSObject {
     }
 
     #if !targetEnvironment(simulator)
-    @available(iOS 26.0, tvOS 26.0, *)
+    @available(iOS 26.0, tvOS 26.0, macOS 26.0, *)
     private func makeInterpolationSourcePixelBufferPool(
         configuration: VTLowLatencyFrameInterpolationConfiguration,
         pixelFormat: OSType,
@@ -1124,7 +1124,7 @@ final class FrameInterpolator: NSObject {
         return nil
         #else
         guard
-            #available(iOS 16.0, tvOS 16.0, *),
+            #available(iOS 16.0, tvOS 16.0, macOS 13.0, *),
             let pixelTransferSession,
             let interpolationSourcePixelBufferPool
         else {
@@ -1242,6 +1242,9 @@ final class FrameInterpolator: NSObject {
         let generation = overlayGeneration
 
         DispatchQueue.main.async {
+            #if os(macOS)
+            NSLog("[FrameInterpolator] %@", text)
+            #else
             guard let streamFrameVC = StreamFrameViewController.sharedInstance() else {
                 return
             }
@@ -1261,6 +1264,7 @@ final class FrameInterpolator: NSObject {
                     }
                 }
             }
+            #endif
         }
     }
 
@@ -1291,7 +1295,7 @@ final class FrameInterpolator: NSObject {
         resetResolutionTier: Bool = false
     ) {
         #if !targetEnvironment(simulator)
-        if #available(iOS 26.0, tvOS 26.0, *),
+        if #available(iOS 26.0, tvOS 26.0, macOS 26.0, *),
            let processor = processor as? VTFrameProcessor {
             processor.endSession()
         }
@@ -1299,7 +1303,7 @@ final class FrameInterpolator: NSObject {
 
         processor = nil
         #if !targetEnvironment(simulator)
-        if #available(iOS 16.0, tvOS 16.0, *),
+        if #available(iOS 16.0, tvOS 16.0, macOS 13.0, *),
            let pixelTransferSession {
             VTPixelTransferSessionInvalidate(pixelTransferSession as! VTPixelTransferSession)
         }
@@ -1329,7 +1333,7 @@ final class FrameInterpolator: NSObject {
 }
 
 #if !targetEnvironment(simulator)
-@available(iOS 26.0, tvOS 26.0, *)
+@available(iOS 26.0, tvOS 26.0, macOS 26.0, *)
 extension VTLowLatencyFrameInterpolationConfiguration {
     struct RuntimeDimensionLimits {
         let minimumDimensions: CMVideoDimensions?

@@ -597,7 +597,11 @@ import StoreKit
             settings.framerate = 60
         }
 
+        #if !os(tvOS)
+        settings.onscreenControls = NSNumber(value: OnScreenControlsLevel.off.rawValue)
+        #else
         settings.onscreenControls = NSNumber(value: OnScreenControlsLevel.custom.rawValue)
+        #endif
         settings.pencilTickIntervalUs = 1750
         settings.pencilTipOffsetX = 0
         settings.pencilTipOffsetY = 0

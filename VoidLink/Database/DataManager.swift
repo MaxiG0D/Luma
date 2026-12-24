@@ -11,7 +11,11 @@
 
 import Foundation
 import CoreData
+#if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 enum HostTargetDisplay: Int, CaseIterable {
     case automatic = 0
@@ -171,9 +175,15 @@ extension Settings {
 @objcMembers
 final class DataManager: NSObject {
     private let managedObjectContext: NSManagedObjectContext
+#if !os(macOS)
     private let appDelegate: AppDelegate
+#endif
 
     override init() {
+#if os(macOS)
+        managedObjectContext = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+        managedObjectContext.parent = LumaMacCoreDataStack.shared.managedObjectContext
+#else
         // UIApplication's delegate must only be read on the main thread.
         let delegate: AppDelegate
         if Thread.isMainThread {
@@ -184,6 +194,7 @@ final class DataManager: NSObject {
         appDelegate = delegate
         managedObjectContext = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
         managedObjectContext.parent = delegate.managedObjectContext
+#endif
         super.init()
     }
 
@@ -212,10 +223,18 @@ final class DataManager: NSObject {
         guard let uuid = UUID(uuidString: hostUUID) else { return nil }
         var certificate: Data?
         managedObjectContext.performAndWait {
+            #if os(macOS)
+            let records: [NSManagedObject] = fetchRecords("Host")
+            certificate = records.first {
+                ($0.value(forKey: "uuid") as? String).flatMap(UUID.init(uuidString:)) == uuid &&
+                    ($0.value(forKey: "serverCert") as? Data) != nil
+            }?.value(forKey: "serverCert") as? Data
+            #else
             let records: [Host] = fetchRecords("Host")
             certificate = records.first {
                 $0.uuid.flatMap(UUID.init(uuidString:)) == uuid && $0.serverCert != nil
             }?.serverCert
+            #endif
         }
         return certificate
     }
@@ -223,6 +242,26 @@ final class DataManager: NSObject {
     @objc(updateHost:)
     func update(_ host: TemporaryHost) {
         managedObjectContext.performAndWait {
+            #if os(macOS)
+            if host.usesUSBStreamTunnel, let hostID = UUID(uuidString: host.uuid) {
+                let records: [NSManagedObject] = fetchRecords("Host")
+                let matches = records.filter { ($0.value(forKey: "uuid") as? String).flatMap(UUID.init(uuidString:)) == hostID }
+                if !matches.isEmpty {
+                    for record in matches {
+                        record.setValue(host.serverCert, forKey: "serverCert")
+                        record.setValue(NSNumber(value: host.pairState.rawValue), forKey: "pairState")
+                        if let virtualIP = host.virtualIP, !virtualIP.isEmpty {
+                            record.setValue(virtualIP, forKey: "virtualIP")
+                        }
+                    }
+                    saveData()
+                    return
+                }
+            }
+            let parent = findHostRecord(host) ?? VLCreateHostEntity(managedObjectContext)
+            VLPropagateHostChanges(host, parent)
+            saveData()
+            #else
             if host.usesUSBStreamTunnel, let hostID = UUID(uuidString: host.uuid) {
                 let records: [Host] = fetchRecords("Host")
                 let matches = records.filter { $0.uuid.flatMap(UUID.init(uuidString:)) == hostID }
@@ -241,11 +280,22 @@ final class DataManager: NSObject {
                 insertInto: managedObjectContext)
             host.propagateChanges(toParent: parent)
             saveData()
+            #endif
         }
     }
 
     func saveHostAddressPool(for host: TemporaryHost, adding added: Set<String>, removing removed: Set<String>) {
         managedObjectContext.performAndWait {
+            #if os(macOS)
+            guard let record = findHostRecord(host) else { return }
+            host.updateAddressPool(adding: added, removing: removed)
+            let addresses = host.addressPoolSnapshot()
+            guard let data = try? NSKeyedArchiver.archivedData(
+                withRootObject: NSMutableSet(set: addresses), requiringSecureCoding: true
+            ) else { return }
+            record.setValue(data, forKey: "activeAddressPool")
+            saveDataSynchronously()
+            #else
             guard let record = findHost(host) else { return }
             host.updateAddressPool(adding: added, removing: removed)
             let addresses = host.addressPoolSnapshot()
@@ -254,10 +304,11 @@ final class DataManager: NSObject {
             ) else { return }
             record.activeAddressPool = data
             saveDataSynchronously()
+            #endif
         }
     }
 
-#if !os(tvOS)
+#if !os(tvOS) && !os(macOS)
     func hostClipboardPreferences(forHostUUID hostUUID: String) -> FSClipboardHostPreferences {
         var preferences = FSClipboardHostPreferences()
         guard !hostUUID.isEmpty else { return preferences }
@@ -295,6 +346,16 @@ final class DataManager: NSObject {
     func hostDisplayPreferences(for host: TemporaryHost) -> HostDisplayPreferences {
         var preferences = HostDisplayPreferences()
         managedObjectContext.performAndWait {
+            #if os(macOS)
+            guard let record = findHostRecord(host) else { return }
+            preferences.target = HostTargetDisplay(rawValue: (record.value(forKey: "targetDisplay") as? NSNumber)?.intValue ?? 0) ?? .automatic
+            preferences.strategy = HostDisplayStrategy(rawValue: (record.value(forKey: "displayStrategy") as? NSNumber)?.intValue ?? -1) ?? .automatic
+            preferences.physicalDisplayID = (record.value(forKey: "physicalDisplayID") as? String) ?? ""
+            preferences.physicalDisplayName = (record.value(forKey: "physicalDisplayName") as? String) ?? ""
+            preferences.customResolutions = PublicUtils.customResolutions(from: record.value(forKey: "customResolutions") as? Data)
+            let index = (record.value(forKey: "selectedResolutionIndex") as? NSNumber)?.intValue ?? -1
+            preferences.selectedResolutionIndex = preferences.customResolutions.indices.contains(index) ? index : -1
+            #else
             guard let record = findHost(host) else { return }
             preferences.target = HostTargetDisplay(rawValue: record.targetDisplay?.intValue ?? 0) ?? .automatic
             preferences.strategy = HostDisplayStrategy(rawValue: record.displayStrategy?.intValue ?? -1) ?? .automatic
@@ -303,6 +364,7 @@ final class DataManager: NSObject {
             preferences.customResolutions = PublicUtils.customResolutions(from: record.customResolutions)
             let index = record.selectedResolutionIndex?.intValue ?? -1
             preferences.selectedResolutionIndex = preferences.customResolutions.indices.contains(index) ? index : -1
+            #endif
         }
         host.customResolutions = preferences.customResolutions
         host.selectedResolutionIndex = preferences.selectedResolutionIndex
@@ -311,6 +373,22 @@ final class DataManager: NSObject {
 
     func saveHostDisplayPreferences(_ preferences: HostDisplayPreferences, for host: TemporaryHost) {
         managedObjectContext.performAndWait {
+            #if os(macOS)
+            let record: NSManagedObject
+            if let existing = findHostRecord(host) {
+                record = existing
+            } else {
+                record = VLCreateHostEntity(managedObjectContext)
+                VLPropagateHostChanges(host, record)
+            }
+            record.setValue(NSNumber(value: preferences.target.rawValue), forKey: "targetDisplay")
+            record.setValue(NSNumber(value: preferences.strategy.rawValue), forKey: "displayStrategy")
+            record.setValue(preferences.physicalDisplayID, forKey: "physicalDisplayID")
+            record.setValue(preferences.physicalDisplayName, forKey: "physicalDisplayName")
+            record.setValue(try? JSONEncoder().encode(preferences.customResolutions), forKey: "customResolutions")
+            let index = preferences.selectedResolutionIndex
+            record.setValue(NSNumber(value: preferences.customResolutions.indices.contains(index) ? index : -1), forKey: "selectedResolutionIndex")
+            #else
             let record: Host
             if let existing = findHost(host) {
                 record = existing
@@ -328,6 +406,7 @@ final class DataManager: NSObject {
             record.customResolutions = try? JSONEncoder().encode(preferences.customResolutions)
             let index = preferences.selectedResolutionIndex
             record.selectedResolutionIndex = NSNumber(value: preferences.customResolutions.indices.contains(index) ? index : -1)
+            #endif
             host.customResolutions = preferences.customResolutions
             host.selectedResolutionIndex = preferences.customResolutions.indices.contains(index) ? index : -1
             saveDataSynchronously()
@@ -344,6 +423,28 @@ final class DataManager: NSObject {
 
     func updateAppsForExistingHost(_ host: TemporaryHost) {
         managedObjectContext.performAndWait {
+            #if os(macOS)
+            guard let parent = findHostRecord(host) else { return }
+            let appRecords: [NSManagedObject] = fetchRecords("App")
+            var appList = Set<NSManagedObject>()
+            for case let app as TemporaryApp in host.appList {
+                let parentApp: NSManagedObject = appRecords.first {
+                    ($0.value(forKey: "id") as? String) == app.id &&
+                    (($0.value(forKey: "host") as? NSManagedObject)?.value(forKey: "uuid") as? String) == host.uuid
+                } ?? NSEntityDescription.insertNewObject(forEntityName: "App", into: managedObjectContext)
+                parentApp.setValue(app.id, forKey: "id")
+                parentApp.setValue(app.name, forKey: "name")
+                parentApp.setValue(NSNumber(value: app.hdrSupported), forKey: "hdrSupported")
+                parentApp.setValue(NSNumber(value: app.hidden), forKey: "hidden")
+                parentApp.setValue(parent, forKey: "host")
+                appList.insert(parentApp)
+            }
+            for rec in appRecords where (rec.value(forKey: "host") as? NSManagedObject) == parent && !appList.contains(rec) {
+                managedObjectContext.delete(rec)
+            }
+            parent.setValue(appList, forKey: "appList")
+            saveData()
+            #else
             guard let parent = findHost(host) else { return }
             let appRecords: [App] = fetchRecords("App")
             var appList = Set<App>()
@@ -356,6 +457,7 @@ final class DataManager: NSObject {
             }
             parent.appList = appList
             saveData()
+            #endif
         }
     }
 
@@ -371,30 +473,92 @@ final class DataManager: NSObject {
     // Callers edit this managed object on its main queue, then call saveData().
     func retrieveSettings() -> Settings! {
         let records: [Settings] = fetchRecords("Settings")
-        if let settings = records.first { return settings }
+        if let settings = records.first {
+            #if !os(tvOS) && !os(macOS)
+            applyLumaDefaultSettingsMigrationIfNeeded(settings)
+            #endif
+            return settings
+        }
 
         let settings = Settings(
             entity: NSEntityDescription.entity(forEntityName: "Settings", in: managedObjectContext)!,
             insertInto: managedObjectContext)
         settings.uniqueId = IdManager.generateUniqueId()
+        #if os(macOS)
+        settings.width = 1920
+        settings.height = 1080
+        let maxFPS = NSScreen.main?.maximumFramesPerSecond ?? 60
+        settings.framerate = NSNumber(value: maxFPS >= 110 ? 120 : 60)
+        settings.bitrate = 50000
+        settings.preferredCodec = Int32(TemporarySettingsCodecPreference.auto.rawValue)
+        settings.enableHdr = false
+        settings.enableYUV444 = false
+        settings.fullColorRange = false
+        settings.framePacingMode = NSNumber(value: FramePacingMode.queue.rawValue)
+        settings.renderingBackend = NSNumber(value: RENDER_AVSB.rawValue)
+        settings.audioConfig = NSNumber(value: AudioConfig.stereo.rawValue)
+        settings.localVolume = 1.0
+        settings.playAudioOnPC = false
+        settings.localMousePointerMode = NSNumber(value: MousePointerMode.captured.rawValue)
+        settings.multiController = true
+        settings.asyncFrameDequeue = true
+        settings.onscreenControls = NSNumber(value: OnScreenControlsLevel.off.rawValue)
+        settings.audioBufferLimitMs = 80
+        settings.frameQueueSize = 1
+        #elseif !os(tvOS)
+        settings.onscreenControls = NSNumber(value: OnScreenControlsLevel.off.rawValue)
+        UserDefaults.standard.set(true, forKey: Self.lumaDefaultOnscreenControlsMigrationKey)
+        #endif
         return settings
     }
 
+    #if !os(tvOS) && !os(macOS)
+    private static let lumaDefaultOnscreenControlsMigrationKey = "LumaDidMigrateDefaultOnscreenControlsOffV1"
+
+    private func applyLumaDefaultSettingsMigrationIfNeeded(_ settings: Settings) {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: Self.lumaDefaultOnscreenControlsMigrationKey) else { return }
+        defaults.set(true, forKey: Self.lumaDefaultOnscreenControlsMigrationKey)
+        if settings.onscreenControls?.intValue == OnScreenControlsLevel.custom.rawValue {
+            settings.onscreenControls = NSNumber(value: OnScreenControlsLevel.off.rawValue)
+            saveData()
+        }
+    }
+    #endif
+
     func removeApp(_ app: TemporaryApp) {
         managedObjectContext.performAndWait {
+            #if os(macOS)
+            let appRecords: [NSManagedObject] = fetchRecords("App")
+            if let managedApp = appRecords.first(where: {
+                ($0.value(forKey: "id") as? String) == app.id &&
+                (($0.value(forKey: "host") as? NSManagedObject)?.value(forKey: "uuid") as? String) == app.host?.uuid
+            }) {
+                managedObjectContext.delete(managedApp)
+                saveData()
+            }
+            #else
             if let managedApp = findApp(app, in: fetchRecords("App")) {
                 managedObjectContext.delete(managedApp)
                 saveData()
             }
+            #endif
         }
     }
 
     func removeHost(_ host: TemporaryHost) {
         managedObjectContext.performAndWait {
+            #if os(macOS)
+            if let managedHost = findHostRecord(host) {
+                managedObjectContext.delete(managedHost)
+                saveData()
+            }
+            #else
             if let managedHost = findHost(host) {
                 managedObjectContext.delete(managedHost)
                 saveData()
             }
+            #endif
         }
     }
 
@@ -418,23 +582,45 @@ final class DataManager: NSObject {
         // Keep the startup snapshot current only until Settings consumes it.
         appDelegate.refreshTvOSInitialSettingsSnapshot(TemporarySettings(from: retrieveSettings()))
 #endif
+#if os(macOS)
+        if waitForPersistentStore {
+            LumaMacCoreDataStack.shared.saveContextSynchronously()
+        } else {
+            LumaMacCoreDataStack.shared.saveContext()
+        }
+#else
         if waitForPersistentStore {
             appDelegate.saveContextSynchronously()
         } else {
             appDelegate.saveContext()
         }
+#endif
     }
 
     func getHosts() -> [TemporaryHost] {
         var hosts: [TemporaryHost] = []
         managedObjectContext.performAndWait {
+            #if os(macOS)
+            let records: [NSManagedObject] = fetchRecords("Host")
+            hosts = records.map { VLMakeTemporaryHostFromRecord($0) }
+            #else
             let records: [Host] = fetchRecords("Host")
             hosts = records.map { TemporaryHost(from: $0) }
+            #endif
         }
         return hosts
     }
 
     // Helpers below run on managedObjectContext's queue.
+    #if os(macOS)
+    private func findHostRecord(_ host: TemporaryHost) -> NSManagedObject? {
+        let records: [NSManagedObject] = fetchRecords("Host")
+        return records.first {
+            let uuid = $0.value(forKey: "uuid") as? String
+            return uuid != nil && uuid == host.uuid
+        }
+    }
+    #else
     private func findHost(_ host: TemporaryHost) -> Host? {
         let records: [Host] = fetchRecords("Host")
         return records.first { $0.uuid != nil && $0.uuid == host.uuid }
@@ -445,6 +631,7 @@ final class DataManager: NSObject {
         guard let appId = app.id, let hostId = app.host?.uuid else { return nil }
         return records.first { $0.id == appId && $0.host?.uuid == hostId }
     }
+    #endif
 
     private func fetchRecords<T: NSManagedObject>(_ entityName: String) -> [T] {
         let request = NSFetchRequest<T>(entityName: entityName)

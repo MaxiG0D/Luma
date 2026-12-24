@@ -14,6 +14,13 @@
 
 #include "Limelight.h"
 
+#if TARGET_OS_OSX
+@class NSView;
+typedef NSView VLRenderView;
+#else
+typedef UIView VLRenderView;
+#endif
+
 typedef struct {
     int bitDepth;
     BOOL yuv444;
@@ -32,7 +39,7 @@ typedef struct {
 
 @property (nonatomic, strong, readonly) AVSampleBufferDisplayLayer *displayLayer;
 
-- (id)initWithView:(UIView*)view callbacks:(id<ConnectionCallbacks>)callbacks streamAspectRatio:(float)aspectRatio;
+- (id)initWithView:(VLRenderView*)view callbacks:(id<ConnectionCallbacks>)callbacks streamAspectRatio:(float)aspectRatio;
 
 - (void)setupWithVideoFormat:(int)videoFormat width:(int)videoWidth height:(int)videoHeight frameRate:(int)frameRate fullRange:(BOOL)fullRange;
 

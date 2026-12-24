@@ -184,7 +184,11 @@
             request.response.statusCode = NSURLErrorCancelled;
             return;
         }
-        urlSession = [NSURLSession sessionWithConfiguration:[NSURLSessionConfiguration ephemeralSessionConfiguration] delegate:self delegateQueue:nil];
+        NSURLSessionConfiguration *sessionConfig = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+#if TARGET_OS_OSX
+        sessionConfig.waitsForConnectivity = YES;
+#endif
+        urlSession = [NSURLSession sessionWithConfiguration:sessionConfig delegate:self delegateQueue:nil];
         task = [urlSession dataTaskWithRequest:request.request completionHandler:completion];
         if (!_requestTasks) {
             _requestTasks = [NSMutableSet set];
@@ -391,8 +395,45 @@
 
 // Returns the identity
 - (SecIdentityRef)getClientCertificate {
+    NSData *p12NSData = [CryptoManager readP12FromFile];
+    if (!p12NSData) {
+        return nil;
+    }
+
+#if TARGET_OS_OSX
+    static SecIdentityRef cachedIdentity = NULL;
+    static NSData *cachedP12Data = nil;
+    @synchronized ([HttpManager class]) {
+        if (cachedIdentity != NULL && cachedP12Data != nil && [cachedP12Data isEqualToData:p12NSData]) {
+            return (SecIdentityRef)CFRetain(cachedIdentity);
+        }
+        NSDictionary *options = @{
+            (__bridge NSString *)kSecImportExportPassphrase: @"limelight",
+            (__bridge NSString *)kSecImportToMemoryOnly: @YES
+        };
+        CFArrayRef items = nil;
+        OSStatus securityError = SecPKCS12Import((__bridge CFDataRef)p12NSData, (__bridge CFDictionaryRef)options, &items);
+        if (securityError == errSecSuccess && items != nil && CFArrayGetCount(items) > 0) {
+            CFDictionaryRef identityDict = CFArrayGetValueAtIndex(items, 0);
+            SecIdentityRef imported = (SecIdentityRef)CFDictionaryGetValue(identityDict, kSecImportItemIdentity);
+            if (imported != NULL) {
+                if (cachedIdentity != NULL) {
+                    CFRelease(cachedIdentity);
+                }
+                cachedIdentity = (SecIdentityRef)CFRetain(imported);
+                cachedP12Data = [p12NSData copy];
+                CFRelease(items);
+                return (SecIdentityRef)CFRetain(cachedIdentity);
+            }
+            CFRelease(items);
+        } else {
+            Log(LOG_E, @"Error opening Certificate: %d", (int)securityError);
+        }
+        return nil;
+    }
+#else
     SecIdentityRef identityApp = nil;
-    CFDataRef p12Data = (__bridge CFDataRef)[CryptoManager readP12FromFile];
+    CFDataRef p12Data = (__bridge CFDataRef)p12NSData;
 
     CFStringRef password = CFSTR("limelight");
     const void *keys[] = { kSecImportExportPassphrase };
@@ -414,6 +455,7 @@
     CFRelease(password);
     
     return identityApp;
+#endif
 }
 
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task
@@ -465,8 +507,17 @@
     else if ([challenge.protectionSpace.authenticationMethod isEqualToString:NSURLAuthenticationMethodClientCertificate])
     {
         SecIdentityRef identity = [self getClientCertificate];
+        if (identity == NULL) {
+            completionHandler(NSURLSessionAuthChallengeCancelAuthenticationChallenge, NULL);
+            return;
+        }
         NSArray* certArray = [self getCertificate:identity];
-        NSURLCredential* newCredential = [NSURLCredential credentialWithIdentity:identity certificates:certArray persistence:NSURLCredentialPersistencePermanent];
+#if TARGET_OS_OSX
+        NSURLCredentialPersistence persistence = NSURLCredentialPersistenceForSession;
+#else
+        NSURLCredentialPersistence persistence = NSURLCredentialPersistencePermanent;
+#endif
+        NSURLCredential* newCredential = [NSURLCredential credentialWithIdentity:identity certificates:certArray persistence:persistence];
         CFRelease(identity);
         completionHandler(NSURLSessionAuthChallengeUseCredential, newCredential);
     }

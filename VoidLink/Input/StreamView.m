@@ -660,6 +660,12 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     ]];
 }
 
+- (void)showSoftKeyboardImmediately {
+    if (!isInputingText) {
+        [self toggleKeyboard];
+    }
+}
+
 #if TARGET_OS_TV
 
 - (void)remoteTextInputForTvOS {
@@ -1129,8 +1135,12 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
         if ([OSCProfilesManager usesIndependentStreamingLayoutsForProfile:widgetProfile]) {
             widgetProfile = [OSCProfilesManager profile:widgetProfile layoutForOrientation:viewportOrientation];
         }
+        bool widgetsEnabled = [self isOnScreenWidgetEnabled];
+        if (!widgetsEnabled && !OnScreenWidgetView.editMode) {
+            [self clearOnScreenWidgets];
+        }
         bool hasLegacyWidget = false;
-        if(reloadWidgets && !OnScreenWidgetView.editMode){
+        if(reloadWidgets && widgetsEnabled && !OnScreenWidgetView.editMode){
             if ([self->_loadedWidgetProfileName isEqualToString:profile.name] &&
                 (self->_prefersSpecializedIPhonePortraitDefaultLayout != prefersSpecializedIPhonePortraitDefaultLayout ||
                  ([OSCProfilesManager usesIndependentStreamingLayoutsForProfile:profile] &&
@@ -1282,7 +1292,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
             }
         }
         
-        if(reloadWidgets && !OnScreenWidgetView.editMode){
+        if(reloadWidgets && widgetsEnabled && !OnScreenWidgetView.editMode){
             if (self->_usingSpecializedIPhonePortraitDefaultLayout && self.streamFrameVC.widgetCanvasView) {
                 [OnScreenWidgetView layoutPortraitDefaultFoldersInCanvas:self.streamFrameVC.widgetCanvasView];
             }
@@ -1361,7 +1371,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
         if(!OnScreenWidgetView.editMode && (hasLegacyWidget || !reloadWidgets)){
             OSCProfile *legacyProfile = embeddingLayout ? embeddingProfile :
                 ([OSCProfilesManager usesIndependentStreamingLayoutsForProfile:profile] ? widgetProfile : profile);
-            if([self isOnScreenWidgetEnabled]) [self reloadLegacyWidgets:legacyProfile];
+            if(widgetsEnabled) [self reloadLegacyWidgets:legacyProfile];
             else [self disableOnScreenControls];
         }
         
@@ -1377,7 +1387,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
         [self.streamFrameVC bringFloatingKeyboardButtonToFront];
 #endif
         [self updateTouchHandlerWithProfile:profile];
-        if (reloadWidgets && !OnScreenWidgetView.editMode) {
+        if (reloadWidgets && widgetsEnabled && !OnScreenWidgetView.editMode) {
             // All parents/sequences are now mapped, including dynamically embedded widgets.
             [OnScreenWidgetView configureFoldedDefaultLayoutInCanvas:self.streamFrameVC.widgetCanvasView profile:profile];
             [OnScreenWidgetView refreshLoadedWidgetBubbleFeedbackEligibility];

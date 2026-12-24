@@ -169,9 +169,25 @@ static NSData* p12 = nil;
     return signedData;
 }
 
+#if TARGET_OS_OSX
++ (NSString *)macOSCryptoDirectory {
+    NSArray *paths = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES);
+    NSString *appSupport = paths.firstObject ?: NSTemporaryDirectory();
+    NSString *dir = [appSupport stringByAppendingPathComponent:@"Luma"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:nil];
+    return dir;
+}
+#endif
+
 + (NSData*) readCryptoObject:(NSString*)item {
 #if TARGET_OS_TV
     return [[NSUserDefaults standardUserDefaults] dataForKey:item];
+#elif TARGET_OS_OSX
+    NSString *file = [[self macOSCryptoDirectory] stringByAppendingPathComponent:item];
+    return [NSData dataWithContentsOfFile:file];
 #else
     NSArray *paths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
     NSString *documentsDirectory = [paths objectAtIndex:0];
@@ -183,6 +199,9 @@ static NSData* p12 = nil;
 + (void) writeCryptoObject:(NSString*)item data:(NSData*)data {
 #if TARGET_OS_TV
     [[NSUserDefaults standardUserDefaults] setObject:data forKey:item];
+#elif TARGET_OS_OSX
+    NSString *file = [[self macOSCryptoDirectory] stringByAppendingPathComponent:item];
+    [data writeToFile:file atomically:NO];
 #else
     NSArray *paths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
     NSString *documentsDirectory = [paths objectAtIndex:0];

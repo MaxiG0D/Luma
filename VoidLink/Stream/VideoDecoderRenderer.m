@@ -13,23 +13,29 @@
 @import AVFoundation;
 @import VideoToolbox;
 
+#if !TARGET_OS_OSX
 #import "AppDelegate.h"
+#import "StreamView.h"
+#import "MetalViewController.h"
+#endif
 #import "TemporaryHost.h"
 #import "TemporaryApp.h"
 #import "VideoDecoderRenderer.h"
 #import "FrameQueue.h"
-#import "StreamView.h"
 #import "Plot.h"
 #import "PlatformThreads.h"
-#import "MetalViewController.h"
 #import "ImGuiPlots.h"
 #import "VoidLink-Swift.h"
 
+#if TARGET_OS_OSX
+#import "LumaAV1Parser.h"
+#else
 #include <libavcodec/avcodec.h>
 #include <libavcodec/cbs.h>
 #include <libavcodec/cbs_av1.h>
 #include <libavformat/avio.h>
 #include <libavutil/mem.h>
+#endif
 #include <mach/mach_time.h>
 #include <math.h>
 #include <stdatomic.h>
@@ -40,9 +46,11 @@
 static BOOL kEnableFrameInterpolation = false;
 static __weak VideoDecoderRenderer *sActiveRenderer = nil;
 
+#if !TARGET_OS_OSX
 // Private libavformat API for writing the AV1 Codec Configuration Box
 extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
                               int write_seq_header);
+#endif
 
 @interface VideoDecoderRenderer ()
 @property (atomic, readwrite) VideoDecoderOutputFormat decoderOutputFormat;
@@ -55,7 +63,11 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
 
 @implementation VideoDecoderRenderer {
     dispatch_queue_t _sq, _vtq;
+#if TARGET_OS_OSX
+    NSView* _view;
+#else
     StreamView* _view;
+#endif
     __weak id<ConnectionCallbacks> _callbacks;
     float _streamAspectRatio; // Main-thread layout state; never read by VideoRecv.
     float _decodedAspectRatio; // VideoRecv-owned last announced stream ratio.
@@ -97,6 +109,7 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
     // Legacy/Off pacing: set while frames were dropped (backgrounded without PiP, or a
     // failed display layer). Only touched on the submit path, so it needs no locking.
     BOOL _awaitingKeyframeAfterDroppedFrames;
+    BOOL _cleanedUp;
 
     // CMTime playTime;
     // NSTimeInterval previousLinkTime;
@@ -134,7 +147,13 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
     }
     if (_displayLayer == nil) {
         _displayLayer = [[AVSampleBufferDisplayLayer alloc] init];
+#if TARGET_OS_OSX
+        _view.wantsLayer = YES;
+        _displayLayer.backgroundColor = [NSColor blackColor].CGColor;
+        _displayLayer.contentsScale = _view.window.backingScaleFactor ?: NSScreen.mainScreen.backingScaleFactor ?: 2.0;
+#else
         _displayLayer.backgroundColor = [UIColor blackColor].CGColor;
+#endif
         _displayLayer.videoGravity = AVLayerVideoGravityResize;
         // Only the initial layer waits for its first IDR. Resizing a live stream
         // must not hide the picture or reset decoder resources.
@@ -163,7 +182,7 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
     [CATransaction commit];
 }
 
-- (id)initWithView:(UIView* )view callbacks:(id<ConnectionCallbacks>)callbacks streamAspectRatio:(float)aspectRatio
+- (id)initWithView:(VLRenderView*)view callbacks:(id<ConnectionCallbacks>)callbacks streamAspectRatio:(float)aspectRatio
 {
     NSLog(@"initializing video decoder %f", CACurrentMediaTime());
     self = [super init];
@@ -178,11 +197,19 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
     _vtq = dispatch_queue_create("com.moonlight.VideoDecoderRenderer.VTDecoder",
                                  dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
 
+#if TARGET_OS_OSX
+    _view = view;
+    _maxRefreshRate = (view.window.screen ?: NSScreen.mainScreen).maximumFramesPerSecond;
+    if (_maxRefreshRate <= 0) {
+        _maxRefreshRate = 60;
+    }
+#else
     _view = (StreamView*) view;
+    _maxRefreshRate = [[PublicUtils screenForView:view] maximumFramesPerSecond];
+#endif
     _callbacks = callbacks;
     _streamAspectRatio = aspectRatio;
     _decodedAspectRatio = aspectRatio;
-    _maxRefreshRate = [[PublicUtils screenForView:view] maximumFramesPerSecond];
     _parameterSetBuffers = [[NSMutableArray alloc] init];
     atomic_init(&_renderedInterpolatedFrameCount, 0);
 
@@ -212,6 +239,9 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
         sActiveRenderer = self;
     }
 
+#if TARGET_OS_OSX
+    _appInBackground = NO;
+#else
     // Renderer init runs on the main thread, so reading applicationState here is legal.
     // The decode queue reads the cached flag instead (UIKit forbids off-main reads).
     _appInBackground = ([UIApplication sharedApplication].applicationState == UIApplicationStateBackground);
@@ -223,6 +253,7 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
                                              selector:@selector(appWillEnterForeground)
                                                  name:UIApplicationWillEnterForegroundNotification
                                                object:nil];
+#endif
 
     return self;
 }
@@ -241,11 +272,13 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
         NSInteger targetFrameRate = [self displayLinkFrameRateForInterpolationEnabled:enabled];
         BOOL shouldRemainPaused = appDidEnterBackgroundWithoutPip;
         self->_displayLink.paused = YES;
-        if (@available(iOS 15.0, tvOS 15.0, *)) {
+        if (@available(iOS 15.0, tvOS 15.0, macOS 14.0, *)) {
             self->_displayLink.preferredFrameRateRange = CAFrameRateRangeMake(targetFrameRate, targetFrameRate, targetFrameRate);
         }
         else {
+#if !TARGET_OS_OSX
             self->_displayLink.preferredFramesPerSecond = targetFrameRate;
+#endif
         }
         self->_displayLink.paused = shouldRemainPaused;
         Log(LOG_I, @"Display link restarted at %ld FPS (interpolation %@)",
@@ -381,6 +414,22 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
             displayLinkSelector = @selector(renderModeAVSB:);
         }
         
+#if TARGET_OS_OSX
+        NSInteger targetFrameRate = [self displayLinkFrameRateForInterpolationEnabled:self->_frameInterpolator != nil];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self->_cleanedUp) {
+                return;
+            }
+            self->_displayLink = [self->_view displayLinkWithTarget:self selector:displayLinkSelector];
+            if (!self->_displayLink && NSScreen.mainScreen) {
+                self->_displayLink = [NSScreen.mainScreen displayLinkWithTarget:self selector:displayLinkSelector];
+            }
+            if (@available(macOS 14.0, *)) {
+                self->_displayLink.preferredFrameRateRange = CAFrameRateRangeMake(targetFrameRate, targetFrameRate, targetFrameRate);
+            }
+            [self->_displayLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+        });
+#else
         _displayLink = [CADisplayLink displayLinkWithTarget:self selector:displayLinkSelector];
 
         NSInteger targetFrameRate = [self displayLinkFrameRateForInterpolationEnabled:self->_frameInterpolator != nil];
@@ -392,6 +441,7 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
             _displayLink.preferredFramesPerSecond = targetFrameRate;
         }
         [_displayLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSDefaultRunLoopMode];
+#endif
     } else {
         _renderingBackend = RENDER_METAL;
         // RENDER_METAL begins in StreamFrameViewController.
@@ -819,10 +869,12 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     }
 
     dispatch_async(dispatch_get_main_queue(), ^{
+        self->_cleanedUp = YES;
         [self->_frameQueue stopForOwner:self];
         
         if (self->_renderingBackend == RENDER_AVSB) {
             [self->_displayLink invalidate];
+            self->_displayLink = nil;
         }
         @synchronized(self) {
             if (self->_decompressionSession != NULL) {
@@ -874,6 +926,126 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     }
 }
 
+#if TARGET_OS_OSX
+- (CMVideoFormatDescriptionRef)createAV1FormatDescriptionForIDRFrame:(NSData*)frameData {
+    LumaAV1SeqInfo info;
+    if (!LumaParseAV1SequenceHeader((const uint8_t *)frameData.bytes, frameData.length, &info)) {
+        Log(LOG_E, @"LumaParseAV1SequenceHeader() failed for IDR frame (%lu bytes)", (unsigned long)frameData.length);
+        return nil;
+    }
+
+    NSMutableDictionary* extensions = [[NSMutableDictionary alloc] init];
+    extensions[(__bridge NSString*)kCMFormatDescriptionExtension_FormatName] = @"av01";
+    extensions[(__bridge NSString*)kCMFormatDescriptionExtension_Depth] = @24;
+    extensions[(__bridge NSString*)kCMFormatDescriptionExtension_FullRangeVideo] = @(info.color_range == 1);
+    extensions[(__bridge NSString*)kCMFormatDescriptionExtension_FieldCount] = @1;
+    extensions[@"BitsPerComponent"] = @(info.bit_depth);
+
+    switch (info.color_primaries) {
+        case 1:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_ColorPrimaries] =
+                (__bridge NSString*)kCMFormatDescriptionColorPrimaries_ITU_R_709_2;
+            break;
+        case 6:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_ColorPrimaries] =
+                (__bridge NSString*)kCMFormatDescriptionColorPrimaries_SMPTE_C;
+            break;
+        case 9:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_ColorPrimaries] =
+                (__bridge NSString*)kCMFormatDescriptionColorPrimaries_ITU_R_2020;
+            break;
+        default:
+            break;
+    }
+
+    switch (info.transfer_characteristics) {
+        case 1:
+        case 6:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_TransferFunction] =
+                (__bridge NSString*)kCMFormatDescriptionTransferFunction_ITU_R_709_2;
+            break;
+        case 7:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_TransferFunction] =
+                (__bridge NSString*)kCMFormatDescriptionTransferFunction_SMPTE_240M_1995;
+            break;
+        case 8:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_TransferFunction] =
+                (__bridge NSString*)kCMFormatDescriptionTransferFunction_Linear;
+            break;
+        case 14:
+        case 15:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_TransferFunction] =
+                (__bridge NSString*)kCMFormatDescriptionTransferFunction_ITU_R_2020;
+            break;
+        case 16:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_TransferFunction] =
+                (__bridge NSString*)kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ;
+            break;
+        case 17:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_TransferFunction] =
+                (__bridge NSString*)kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG;
+            break;
+        default:
+            break;
+    }
+
+    switch (info.matrix_coefficients) {
+        case 1:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_YCbCrMatrix] =
+                (__bridge NSString*)kCMFormatDescriptionYCbCrMatrix_ITU_R_709_2;
+            break;
+        case 6:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_YCbCrMatrix] =
+                (__bridge NSString*)kCMFormatDescriptionYCbCrMatrix_ITU_R_601_4;
+            break;
+        case 7:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_YCbCrMatrix] =
+                (__bridge NSString*)kCMFormatDescriptionYCbCrMatrix_SMPTE_240M_1995;
+            break;
+        case 9:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_YCbCrMatrix] =
+                (__bridge NSString*)kCMFormatDescriptionYCbCrMatrix_ITU_R_2020;
+            break;
+        default:
+            break;
+    }
+
+    switch (info.chroma_sample_position) {
+        case 1:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_ChromaLocationTopField] =
+                (__bridge NSString*)kCMFormatDescriptionChromaLocation_Left;
+            break;
+        case 2:
+            extensions[(__bridge NSString*)kCMFormatDescriptionExtension_ChromaLocationTopField] =
+                (__bridge NSString*)kCMFormatDescriptionChromaLocation_TopLeft;
+            break;
+        default:
+            break;
+    }
+
+    if (_contentLightLevelInfo) {
+        extensions[(__bridge NSString*)kCMFormatDescriptionExtension_ContentLightLevelInfo] = _contentLightLevelInfo;
+    }
+    if (_masteringDisplayColorVolume) {
+        extensions[(__bridge NSString*)kCMFormatDescriptionExtension_MasteringDisplayColorVolume] = _masteringDisplayColorVolume;
+    }
+
+    NSData *av1c = [NSData dataWithBytes:info.av1c length:info.av1c_len];
+    extensions[(__bridge NSString*)kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms] = @{ @"av1C": av1c };
+
+    CMVideoFormatDescriptionRef formatDesc = NULL;
+    OSStatus status = CMVideoFormatDescriptionCreate(kCFAllocatorDefault, kCMVideoCodecType_AV1,
+                                                     (int32_t)info.width, (int32_t)info.height,
+                                                     (__bridge CFDictionaryRef)extensions,
+                                                     &formatDesc);
+    if (status != noErr) {
+        Log(LOG_E, @"Failed to create AV1 format description: %d", (int)status);
+        return nil;
+    }
+    LogOnce(LOG_I, @"AV1 format description created: %ux%u %u-bit", info.width, info.height, info.bit_depth);
+    return formatDesc;
+}
+#else
 - (NSData*)getAv1CodecConfigurationBox:(NSData*)frameData  {
     AVIOContext* ioctx = NULL;
     int err;
@@ -1096,6 +1268,7 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     ff_cbs_close(&cbsCtx);
     return formatDesc;
 }
+#endif
 
 #pragma mark VideoRecv thread - Decoder
 
@@ -1226,9 +1399,11 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
                     _decodedAspectRatio = newAspectRatio;
                     dispatch_async(dispatch_get_main_queue(), ^{
                         self->_streamAspectRatio = newAspectRatio;
+#if !TARGET_OS_OSX
                         if ([self->_view respondsToSelector:@selector(setStreamAspectRatio:)]) {
                             self->_view.streamAspectRatio = newAspectRatio;
                         }
+#endif
                         [self updateDisplayLayerLayout];
                         [[NSNotificationCenter defaultCenter] postNotificationName:@"StreamAspectRatioChanged"
                                                                             object:self
@@ -1658,6 +1833,9 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
     }
 
     dispatch_once(&onceToken, ^{
+#if TARGET_OS_OSX
+        supportedRates = @[@24, @30, @40, @48, @60, @120];
+#else
         // https://developer.apple.com/documentation/quartzcore/optimizing-promotion-refresh-rates-for-iphone-13-pro-and-ipad-pro?language=objc
         UIDevice *device = [UIDevice currentDevice];
         if (device.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
@@ -1669,6 +1847,7 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
         else {
             supportedRates = @[@30, @60];
         }
+#endif
     });
 
     CFTimeInterval streamFps = [_frameQueue estimatedFramerate];
@@ -1691,11 +1870,13 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
 
     Log(LOG_I, @"optimizeRefreshRate: new rate %d Hz based on streamFps of %.2f fps", targetRate, streamFps);
 
-    if (@available(iOS 15.0, tvOS 15.0, *)) {
+    if (@available(iOS 15.0, tvOS 15.0, macOS 14.0, *)) {
         _displayLink.preferredFrameRateRange = CAFrameRateRangeMake(targetRate, _maxRefreshRate, targetRate);
     }
     else {
+#if !TARGET_OS_OSX
         _displayLink.preferredFramesPerSecond = targetRate;
+#endif
     }
 }
 

@@ -40,6 +40,7 @@
             _renderer = [[MetalVideoRenderer alloc] initWithMetalDevice:device
                                                    drawablePixelFormat:pixelFormat
                                                               settings:settings];
+            _renderer.onFirstFrameRendered = _onFirstFrameRendered;
             metalLayer.pixelFormat = _renderer.colorPixelFormat;
             metalLayer.maximumDrawableCount = 3;
             metalLayer.displaySyncEnabled = YES;
@@ -60,6 +61,11 @@
 
 - (CAMetalLayer *)metalLayer {
     return (CAMetalLayer *)self.layer;
+}
+
+- (void)setOnFirstFrameRendered:(void (^)(void))onFirstFrameRendered {
+    _onFirstFrameRendered = [onFirstFrameRendered copy];
+    _renderer.onFirstFrameRendered = _onFirstFrameRendered;
 }
 
 - (void)viewDidMoveToWindow {

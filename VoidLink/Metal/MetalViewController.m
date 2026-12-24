@@ -88,6 +88,7 @@
         return;
     }
     self->_renderer = renderer;
+    renderer.onFirstFrameRendered = _onFirstFrameRendered;
     Log(LOG_I, @"[MetalViewController] viewDidLoad, created renderer: %@", renderer);
 
     // Initialize the renderer-dependent view properties.
@@ -107,6 +108,11 @@
 
 - (void)displayLinkHandler:(CADisplayLink *)link {
     // Rendering does not use DisplayLink, this exists to fool iOS into keeping us running at the desired framerate
+}
+
+- (void)setOnFirstFrameRendered:(void (^)(void))onFirstFrameRendered {
+    _onFirstFrameRendered = [onFirstFrameRendered copy];
+    _renderer.onFirstFrameRendered = _onFirstFrameRendered;
 }
 
 - (void)waitToRenderTo:(nonnull CAMetalLayer *)layer {

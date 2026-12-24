@@ -40,7 +40,12 @@ final class LumaMacStreamNSView: NSView {
     private var isCursorHidden = false
     private var userReleasedCapture = false
     private var wasCapturedBeforeMenu = false
+    private var wasSplashVisible = true
     private var didStartStream = false
+
+    private var isInputGated: Bool {
+        session.showMenu || session.isSplashVisible
+    }
     private var isTornDown = false
     private var lastScrollX: CGFloat = 0
     private var lastScrollY: CGFloat = 0
@@ -94,6 +99,9 @@ final class LumaMacStreamNSView: NSView {
             if useMetal {
                 let settings = DataManager().getSettings()!
                 let mv = LumaMacMetalView(frame: bounds, framerate: Float(session.config.frameRate), settings: settings)
+                mv.onFirstFrameRendered = { [weak session] in
+                    session?.videoContentShown()
+                }
                 mv.autoresizingMask = [.width, .height]
                 addSubview(mv)
                 metalView = mv
@@ -135,15 +143,21 @@ final class LumaMacStreamNSView: NSView {
 
     func syncMenuAndSettingsState() {
         guard !isTornDown else { return }
-        if session.showMenu {
-            if isCursorCaptured {
+        if isInputGated {
+            if session.showMenu && isCursorCaptured {
                 wasCapturedBeforeMenu = true
             }
+            wasSplashVisible = session.isSplashVisible
             LumaMacKeyboard.releaseAllPressedKeys()
             releasePointerCapture()
             setMouseCoalescingDisabled(false)
             eventTap.stop()
             return
+        }
+
+        if wasSplashVisible {
+            wasSplashVisible = false
+            window?.makeFirstResponder(self)
         }
 
         if let window, window.isKeyWindow {
@@ -248,7 +262,7 @@ final class LumaMacStreamNSView: NSView {
             guard let self,
                   !self.isTornDown,
                   self.isCursorCaptured,
-                  !self.session.showMenu,
+                  !self.isInputGated,
                   !self.settingsStore.optimizeMouseForRemoteDesktop else { return }
             self.lastRawMouseEventTime = CACurrentMediaTime()
             let scale = CGFloat(self.settingsStore.gameMouseSensitivity)
@@ -288,7 +302,7 @@ final class LumaMacStreamNSView: NSView {
         eventTap.shouldCapture = { [weak self] in
             guard let self, !self.isTornDown else { return false }
             return self.settingsStore.captureSystemShortcuts &&
-                   !self.session.showMenu &&
+                   !self.isInputGated &&
                    (self.window?.isKeyWindow == true) &&
                    self.isCursorCaptured
         }
@@ -345,7 +359,7 @@ final class LumaMacStreamNSView: NSView {
             guard let self, !self.isTornDown else { return }
             if !self.settingsStore.optimizeMouseForRemoteDesktop &&
                 self.settingsStore.localMousePointerMode == MousePointerMode.captured.rawValue &&
-                !self.session.showMenu &&
+                !self.isInputGated &&
                 !self.userReleasedCapture &&
                 self.session.isConnected {
                 self.engagePointerCapture()
@@ -396,7 +410,7 @@ final class LumaMacStreamNSView: NSView {
             CGAssociateMouseAndMouseCursorPosition(boolean_t(1))
         }
         resetMouseRemainders()
-        if session.showMenu || window?.isKeyWindow != true || !NSApp.isActive {
+        if isInputGated || window?.isKeyWindow != true || !NSApp.isActive {
             setMouseCoalescingDisabled(false)
         }
         setLocalCursorHidden(keepHidden)
@@ -488,7 +502,7 @@ final class LumaMacStreamNSView: NSView {
     override func mouseEntered(with event: NSEvent) {
         guard !isCursorCaptured,
               settingsStore.optimizeMouseForRemoteDesktop,
-              !session.showMenu,
+              !isInputGated,
               window?.isKeyWindow == true,
               settingsStore.localMousePointerMode != MousePointerMode.visible.rawValue else { return }
         let pt = convert(event.locationInWindow, from: nil)
@@ -502,7 +516,7 @@ final class LumaMacStreamNSView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        guard !session.showMenu else { return }
+        guard !isInputGated else { return }
         if settingsStore.optimizeMouseForRemoteDesktop {
             let pt = convert(event.locationInWindow, from: nil)
             if settingsStore.localMousePointerMode != MousePointerMode.visible.rawValue &&
@@ -538,7 +552,7 @@ final class LumaMacStreamNSView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        guard !session.showMenu else { return }
+        guard !isInputGated else { return }
         LumaMacKeyboard.syncModifiers(
             with: CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue)),
             swapCommandAndControl: settingsStore.swapCommandAndControl
@@ -559,12 +573,12 @@ final class LumaMacStreamNSView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        guard !session.showMenu else { return }
+        guard !isInputGated else { return }
         LiSendMouseButtonEvent(CChar(BUTTON_ACTION_RELEASE), BUTTON_LEFT)
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        guard !session.showMenu else { return }
+        guard !isInputGated else { return }
         if !isCursorCaptured {
             sendAbsoluteMousePosition(from: event)
         }
@@ -572,19 +586,19 @@ final class LumaMacStreamNSView: NSView {
     }
 
     override func rightMouseUp(with event: NSEvent) {
-        guard !session.showMenu else { return }
+        guard !isInputGated else { return }
         LiSendMouseButtonEvent(CChar(BUTTON_ACTION_RELEASE), BUTTON_RIGHT)
     }
 
     override func otherMouseDown(with event: NSEvent) {
-        guard !session.showMenu else { return }
+        guard !isInputGated else { return }
         if let button = moonlightMouseButton(for: event.buttonNumber) {
             LiSendMouseButtonEvent(CChar(BUTTON_ACTION_PRESS), button)
         }
     }
 
     override func otherMouseUp(with event: NSEvent) {
-        guard !session.showMenu else { return }
+        guard !isInputGated else { return }
         if let button = moonlightMouseButton(for: event.buttonNumber) {
             LiSendMouseButtonEvent(CChar(BUTTON_ACTION_RELEASE), button)
         }
@@ -600,7 +614,7 @@ final class LumaMacStreamNSView: NSView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        guard !session.showMenu else { return }
+        guard !isInputGated else { return }
         LumaMacKeyboard.syncModifiers(
             with: CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue)),
             swapCommandAndControl: settingsStore.swapCommandAndControl
@@ -638,6 +652,13 @@ final class LumaMacStreamNSView: NSView {
             handleReservedChord(chord)
             return true
         }
+        if session.isSplashVisible {
+            if event.keyCode == UInt16(kVK_Escape) {
+                session.dismissSplashManually()
+                return true
+            }
+            return super.performKeyEquivalent(with: event)
+        }
         let isMacFullscreenShortcut = flags.contains(.maskControl) && flags.contains(.maskCommand) &&
             !flags.contains(.maskAlternate) && !flags.contains(.maskShift) && event.keyCode == UInt16(kVK_ANSI_F)
         if !isCursorCaptured || (isMacFullscreenShortcut && !settingsStore.captureSystemShortcuts) {
@@ -656,14 +677,20 @@ final class LumaMacStreamNSView: NSView {
     override func keyDown(with event: NSEvent) {
         guard !session.showMenu else { return }
         let flags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
-        LumaMacKeyboard.syncModifiers(
-            with: flags,
-            swapCommandAndControl: settingsStore.swapCommandAndControl
-        )
         if let chord = LumaMacKeyboard.reservedChord(keyCode: event.keyCode, flags: flags) {
             handleReservedChord(chord)
             return
         }
+        if session.isSplashVisible {
+            if event.keyCode == UInt16(kVK_Escape) {
+                session.dismissSplashManually()
+            }
+            return
+        }
+        LumaMacKeyboard.syncModifiers(
+            with: flags,
+            swapCommandAndControl: settingsStore.swapCommandAndControl
+        )
         LumaMacKeyboard.sendKey(
             keyCode: event.keyCode,
             down: true,
@@ -673,7 +700,7 @@ final class LumaMacStreamNSView: NSView {
     }
 
     override func keyUp(with event: NSEvent) {
-        guard !session.showMenu else { return }
+        guard !isInputGated else { return }
         let flags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
         LumaMacKeyboard.sendKey(
             keyCode: event.keyCode,
@@ -684,7 +711,7 @@ final class LumaMacStreamNSView: NSView {
     }
 
     override func flagsChanged(with event: NSEvent) {
-        guard !session.showMenu else { return }
+        guard !isInputGated else { return }
         let flags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
         if let isDown = LumaMacKeyboard.modifierDownState(keyCode: event.keyCode, flags: flags) {
             LumaMacKeyboard.sendKey(

@@ -10,11 +10,23 @@ import GameController
 final class LumaMacGamepad {
     var multiController: Bool = true
     var swapABXY: Bool = false
+    var isSplashVisible: Bool = false {
+        didSet {
+            if oldValue && !isSplashVisible {
+                suppressBSlots = Set(lastSplashB.filter { $0.value }.keys)
+                lastSplashB.removeAll()
+            }
+        }
+    }
+    var isMenuVisible: Bool = false
+    var onSplashDismiss: (() -> Void)?
 
     private var assignedControllers: [ObjectIdentifier: UInt8] = [:]
     private var controllerBySlot: [UInt8: GCController] = [:]
     private var hapticEngines: [UInt8: [CHHapticEngine]] = [:]
     private var observers: [NSObjectProtocol] = []
+    private var lastSplashB: [UInt8: Bool] = [:]
+    private var suppressBSlots = Set<UInt8>()
     private var isStarted = false
 
     deinit {
@@ -68,6 +80,8 @@ final class LumaMacGamepad {
         hapticEngines.removeAll()
         assignedControllers.removeAll()
         controllerBySlot.removeAll()
+        lastSplashB.removeAll()
+        suppressBSlots.removeAll()
     }
 
     func rumble(controllerNumber: UInt16, lowFreq: UInt16, highFreq: UInt16) {
@@ -99,7 +113,7 @@ final class LumaMacGamepad {
         }
         motion.sensorsActive = true
         motion.valueChangedHandler = { [weak self] m in
-            guard self != nil else { return }
+            guard let self, !self.isSplashVisible, !self.isMenuVisible else { return }
             if motionType == UInt8(LI_MOTION_TYPE_GYRO) {
                 LiSendControllerMotionEvent(slot, UInt8(LI_MOTION_TYPE_GYRO), Float(m.rotationRate.x), Float(m.rotationRate.y), Float(m.rotationRate.z))
             } else if motionType == UInt8(LI_MOTION_TYPE_ACCEL) {
@@ -163,10 +177,40 @@ final class LumaMacGamepad {
         controller.motion?.valueChangedHandler = nil
         controllerBySlot.removeValue(forKey: slot)
         hapticEngines.removeValue(forKey: slot)?.forEach { $0.stop() }
+        lastSplashB.removeValue(forKey: slot)
+        suppressBSlots.remove(slot)
         LiSendMultiControllerEvent(Int16(slot), activeMask(), 0, 0, 0, 0, 0, 0, 0)
     }
 
     private func sendState(slot: UInt8, gamepad: GCExtendedGamepad) {
+        if isSplashVisible {
+            let bPressed = gamepad.buttonB.isPressed
+            let wasPressed = lastSplashB[slot] ?? false
+            lastSplashB[slot] = bPressed
+            if bPressed && !wasPressed {
+                DispatchQueue.main.async { [weak self] in
+                    self?.onSplashDismiss?()
+                }
+            }
+            return
+        }
+
+        if isMenuVisible {
+            return
+        }
+
+        let bSuppressed: Bool
+        if suppressBSlots.contains(slot) {
+            if !gamepad.buttonB.isPressed {
+                suppressBSlots.remove(slot)
+                bSuppressed = false
+            } else {
+                bSuppressed = true
+            }
+        } else {
+            bSuppressed = false
+        }
+
         var flags: Int32 = 0
         if gamepad.dpad.up.isPressed { flags |= UP_FLAG }
         if gamepad.dpad.down.isPressed { flags |= DOWN_FLAG }
@@ -182,12 +226,12 @@ final class LumaMacGamepad {
 
         if swapABXY {
             if gamepad.buttonA.isPressed { flags |= B_FLAG }
-            if gamepad.buttonB.isPressed { flags |= A_FLAG }
+            if gamepad.buttonB.isPressed && !bSuppressed { flags |= A_FLAG }
             if gamepad.buttonX.isPressed { flags |= Y_FLAG }
             if gamepad.buttonY.isPressed { flags |= X_FLAG }
         } else {
             if gamepad.buttonA.isPressed { flags |= A_FLAG }
-            if gamepad.buttonB.isPressed { flags |= B_FLAG }
+            if gamepad.buttonB.isPressed && !bSuppressed { flags |= B_FLAG }
             if gamepad.buttonX.isPressed { flags |= X_FLAG }
             if gamepad.buttonY.isPressed { flags |= Y_FLAG }
         }

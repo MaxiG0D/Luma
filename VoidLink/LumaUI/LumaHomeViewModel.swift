@@ -63,14 +63,31 @@ struct LumaAppItem: Identifiable, Equatable {
     let isRunning: Bool
 
     /// Host tools that live in the PC menu. Exact names only, so an unknown app is never hidden.
-    private static let utilityNames: Set<String> = [
+    static let utilityNames: Set<String> = [
         "steam", "steam big picture",
         "playnite", "playnite (fullscreen)",
         "remote input", "remote monitor", "restart vibepollo"
     ]
 
-    private var normalizedName: String {
+    static func normalizedAppName(_ name: String) -> String {
         name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    static func isDesktopName(_ name: String) -> Bool {
+        normalizedAppName(name) == "desktop"
+    }
+
+    static func isUtilityName(_ name: String) -> Bool {
+        utilityNames.contains(normalizedAppName(name))
+    }
+
+    static func isUtilityOrDesktopName(_ name: String) -> Bool {
+        let normalized = normalizedAppName(name)
+        return normalized == "desktop" || utilityNames.contains(normalized)
+    }
+
+    private var normalizedName: String {
+        Self.normalizedAppName(name)
     }
 
     var isDesktop: Bool { normalizedName == "desktop" }
@@ -80,6 +97,15 @@ struct LumaAppItem: Identifiable, Equatable {
         lhs.id == rhs.id &&
         lhs.name == rhs.name &&
         lhs.isRunning == rhs.isRunning
+    }
+}
+
+struct LumaHeroBackdrop: Equatable {
+    let itemID: String
+    let image: LumaPlatformImage
+
+    static func == (lhs: LumaHeroBackdrop, rhs: LumaHeroBackdrop) -> Bool {
+        lhs.itemID == rhs.itemID && lhs.image === rhs.image
     }
 }
 
@@ -101,6 +127,7 @@ final class LumaHomeViewModel: ObservableObject {
     @Published private(set) var utilityApps: [LumaAppItem] = []
     @Published var selectedAppID: String?
     @Published private(set) var boxArtImages: [String: LumaPlatformImage] = [:]
+    @Published private(set) var selectedHeroBackdrop: LumaHeroBackdrop?
     /// Items whose art was looked up and isn't there; they get a typeset title tile.
     @Published private(set) var missingArtIDs = Set<String>()
     @Published private(set) var connectedControllerName: String?
@@ -111,6 +138,10 @@ final class LumaHomeViewModel: ObservableObject {
     private var loadingArtIDs = Set<String>()
     private var staleArtIDs = Set<String>()
     private var lastRunningItemID: String?
+    private var heroBackdropClient: LumaLaunchStatusClient?
+    private var heroBackdropClientSignature: String?
+    private var heroBackdropDebounceWorkItem: DispatchWorkItem?
+    private var currentHeroBackdropKey: String?
     /// Set by the view, so up and down move by a row.
     var gridColumns = 1
     /// Sent when a controller or keyboard moves the selection, so the view can bring it on screen.
@@ -137,6 +168,8 @@ final class LumaHomeViewModel: ObservableObject {
         for token in notificationTokens {
             NotificationCenter.default.removeObserver(token)
         }
+        heroBackdropDebounceWorkItem?.cancel()
+        heroBackdropClient?.invalidate()
         artQueue.cancelAllOperations()
         gamepadRouter.stop()
     }
@@ -226,6 +259,7 @@ final class LumaHomeViewModel: ObservableObject {
             utilityApps = []
             selectedAppID = nil
             isRefreshingApps = false
+            updateHeroBackdropForSelection()
         }
 
         if isVisible {
@@ -277,6 +311,86 @@ final class LumaHomeViewModel: ObservableObject {
         }
 
         loadMissingBoxArt(for: library + items.filter { $0.isUtility && $0.isRunning })
+        updateHeroBackdropForSelection()
+    }
+
+    private func heroBackdropClient(for host: TemporaryHost) -> LumaLaunchStatusClient? {
+        let address = host.activeAddress ?? host.localAddress ?? host.address ?? ""
+        guard !address.isEmpty else { return nil }
+        let signature = "\(host.uuid)|\(address)|\(host.httpsPort)|\(host.usesUSBStreamTunnel)"
+        if signature == heroBackdropClientSignature, let existing = heroBackdropClient {
+            return existing
+        }
+        heroBackdropClient?.invalidate()
+        heroBackdropClient = nil
+        heroBackdropClientSignature = nil
+        guard let client = LumaLaunchStatusClient(host: host) else { return nil }
+        heroBackdropClient = client
+        heroBackdropClientSignature = signature
+        return client
+    }
+
+    /// Loads cached or remote 16:9 Playnite hero art for the currently selected game without stalling rapid browsing.
+    private func updateHeroBackdropForSelection() {
+        guard let summary = activeHost,
+              let item = selectedApp,
+              !item.isDesktop,
+              !item.appID.isEmpty else {
+            heroBackdropDebounceWorkItem?.cancel()
+            heroBackdropDebounceWorkItem = nil
+            currentHeroBackdropKey = nil
+            if selectedHeroBackdrop != nil {
+                selectedHeroBackdrop = nil
+            }
+            return
+        }
+
+        let isOnlinePaired = (summary.status == .onlinePaired)
+        let key = "\(summary.id):\(item.appID):\(isOnlinePaired ? 1 : 0)"
+        guard key != currentHeroBackdropKey else { return }
+        currentHeroBackdropKey = key
+
+        heroBackdropDebounceWorkItem?.cancel()
+        heroBackdropDebounceWorkItem = nil
+
+        // Instant 0ms path when already hot in memory cache.
+        if let cached = LumaLaunchStatusClient.memoryCachedBackdrop(hostUUID: summary.id, appID: item.appID) {
+            selectedHeroBackdrop = LumaHeroBackdrop(itemID: item.id, image: cached)
+            return
+        }
+
+        if selectedHeroBackdrop != nil {
+            selectedHeroBackdrop = nil
+        }
+
+        // Brief debounce prevents redundant disk/HTTPS work during rapid D-pad or keyboard scrolling.
+        let host = summary.host
+        let hostID = summary.id
+        let itemID = item.id
+        let appID = item.appID
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.currentHeroBackdropKey == key else { return }
+            self.heroBackdropDebounceWorkItem = nil
+
+            if isOnlinePaired, let client = self.heroBackdropClient(for: host) {
+                client.fetchBackdrop(appID: appID) { [weak self] image in
+                    guard let self, self.currentHeroBackdropKey == key, let image else { return }
+                    self.selectedHeroBackdrop = LumaHeroBackdrop(itemID: itemID, image: image)
+                }
+            } else {
+                // Host offline/unpaired: still honor previously cached disk hero art without network traffic.
+                DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                    let cached = LumaLaunchStatusClient.cachedBackdrop(hostUUID: hostID, appID: appID)
+                    guard let cached else { return }
+                    DispatchQueue.main.async {
+                        guard let self, self.currentHeroBackdropKey == key else { return }
+                        self.selectedHeroBackdrop = LumaHeroBackdrop(itemID: itemID, image: cached)
+                    }
+                }
+            }
+        }
+        heroBackdropDebounceWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
     }
 
     private func loadMissingBoxArt(for items: [LumaAppItem]) {
@@ -326,6 +440,7 @@ final class LumaHomeViewModel: ObservableObject {
         if let hostID = activeHost?.id {
             UserDefaults.standard.set(id, forKey: Self.lastAppIDPrefix + hostID)
         }
+        updateHeroBackdropForSelection()
     }
 
     func launchSelectedApp() {

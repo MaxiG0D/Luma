@@ -27,6 +27,7 @@ final class LumaMacHostCoordinator: NSObject, ObservableObject, LumaHostControll
 
     @Published var activeStreamConfig: StreamConfiguration?
     @Published var activeStreamAppName: String = ""
+    @Published var activeStreamLaunchInfo: LumaLaunchAppInfo?
     @Published var showingAddHost = false
     @Published var pairingPrompt: LumaMacPairingPrompt?
     @Published var hostSettingsTarget: TemporaryHost?
@@ -234,6 +235,7 @@ final class LumaMacHostCoordinator: NSObject, ObservableObject, LumaHostControll
         let config = buildStreamConfig(for: app, host: host)
         stopDiscovery()
         activeStreamAppName = app.name ?? "Stream"
+        activeStreamLaunchInfo = LumaLaunchAppInfo(streamConfig: config, host: host, app: app)
         activeStreamConfig = config
     }
 
@@ -346,6 +348,7 @@ final class LumaMacHostCoordinator: NSObject, ObservableObject, LumaHostControll
         let lastHost = hosts.first { $0.uuid == activeStreamConfig?.hostUUID }
         activeStreamConfig = nil
         activeStreamAppName = ""
+        activeStreamLaunchInfo = nil
         if quitApp, let lastHost {
             lastHost.currentGame = "0"
             lumaQuitRunningApp(for: lastHost)

@@ -27,4 +27,7 @@
                          left:(const uint8_t*)left right:(const uint8_t*)right;
 - (void) videoContentShown;
 
+@optional
+- (void) videoNonBlackContentShown;
+
 @end

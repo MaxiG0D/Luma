@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import Foundation
 
@@ -12,10 +13,16 @@ final class LumaMacStreamSession: NSObject, ObservableObject, ConnectionCallback
     let config: StreamConfiguration
     let settingsStore: LumaMacSettingsStore
     let gamepad = LumaMacGamepad()
+    let splashState: LumaLaunchSplashState
 
     @Published var stageText: String = "Connecting…"
     @Published var isConnected = false
-    @Published var showMenu = false
+    @Published var isSplashVisible = true
+    @Published var showMenu = false {
+        didSet {
+            gamepad.isMenuVisible = showMenu
+        }
+    }
     @Published var showStats = false
     @Published var statsText: String = ""
     @Published var isMouseCaptured = false
@@ -27,6 +34,7 @@ final class LumaMacStreamSession: NSObject, ObservableObject, ConnectionCallback
     private var streamManager: StreamManager?
     private var statsTimer: Timer?
     private var toastWorkItem: DispatchWorkItem?
+    private var splashEscapeMonitor: Any?
     private let opQueue: OperationQueue = {
         let queue = OperationQueue()
         queue.name = "com.max.luma.mac.stream"
@@ -37,11 +45,65 @@ final class LumaMacStreamSession: NSObject, ObservableObject, ConnectionCallback
     private var didTerminate = false
     private var quitOnTerminate = false
 
-    init(config: StreamConfiguration, settingsStore: LumaMacSettingsStore) {
+    init(config: StreamConfiguration, settingsStore: LumaMacSettingsStore, launchInfo: LumaLaunchAppInfo) {
         self.config = config
         self.settingsStore = settingsStore
+        self.splashState = LumaLaunchSplashState(appInfo: launchInfo)
         self.showStats = settingsStore.statsOverlayEnabled
         super.init()
+
+        self.gamepad.isSplashVisible = true
+        self.gamepad.onSplashDismiss = { [weak self] in
+            Task { @MainActor in
+                self?.dismissSplashManually()
+            }
+        }
+
+        self.splashState.onDidBeginDismiss = { [weak self] reason in
+            guard let self else { return }
+            self.streamManager?.videoRenderer?.disarmNonBlackFrameProbe()
+            self.removeSplashEscapeMonitor()
+            self.isSplashVisible = false
+            self.gamepad.isSplashVisible = false
+            if reason != .blocker && self.isConnected && self.errorMessage == nil {
+                self.showToast("Click video to capture mouse · Ctrl+Opt+Shift+F Fullscreen · Ctrl+Opt+Shift+S Menu", duration: 2.6)
+            }
+        }
+        self.splashState.onHostReadyNeedNonBlackFrame = { [weak self] in
+            guard let self else { return }
+            if let renderer = self.streamManager?.videoRenderer {
+                renderer.armNonBlackFrameProbe()
+            } else {
+                self.splashState.markNonBlackFrameRendered()
+            }
+        }
+        self.splashState.onBlockerDetected = { [weak self] message in
+            self?.showToast(message, duration: 4.5)
+        }
+        installSplashEscapeMonitor()
+    }
+
+    private func installSplashEscapeMonitor() {
+        removeSplashEscapeMonitor()
+        splashEscapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            if self.isSplashVisible && !self.showMenu && event.keyCode == UInt16(kVK_Escape) {
+                self.dismissSplashManually()
+                return nil
+            }
+            return event
+        }
+    }
+
+    private func removeSplashEscapeMonitor() {
+        if let monitor = splashEscapeMonitor {
+            NSEvent.removeMonitor(monitor)
+            splashEscapeMonitor = nil
+        }
+    }
+
+    func dismissSplashManually() {
+        splashState.dismissManually()
     }
 
     func start(renderView: NSView) {
@@ -60,6 +122,11 @@ final class LumaMacStreamSession: NSObject, ObservableObject, ConnectionCallback
         guard !didTerminate else { return }
         didTerminate = true
         quitOnTerminate = quitApp
+        removeSplashEscapeMonitor()
+        streamManager?.videoRenderer?.disarmNonBlackFrameProbe()
+        splashState.invalidate()
+        isSplashVisible = false
+        gamepad.isSplashVisible = false
         statsTimer?.invalidate()
         statsTimer = nil
         gamepad.stop()
@@ -125,7 +192,10 @@ final class LumaMacStreamSession: NSObject, ObservableObject, ConnectionCallback
             if self.settingsStore.fullscreenOnStreamStart, let window = NSApp.keyWindow, !window.styleMask.contains(.fullScreen) {
                 window.toggleFullScreen(nil)
             }
-            self.showToast("Click video to capture mouse · Ctrl+Opt+Shift+F Fullscreen · Ctrl+Opt+Shift+S Menu", duration: 2.6)
+            self.splashState.markConnectionStarted()
+            if !self.isSplashVisible {
+                self.showToast("Click video to capture mouse · Ctrl+Opt+Shift+F Fullscreen · Ctrl+Opt+Shift+S Menu", duration: 2.6)
+            }
         }
     }
 
@@ -133,6 +203,10 @@ final class LumaMacStreamSession: NSObject, ObservableObject, ConnectionCallback
         DispatchQueue.main.async { [weak self] in
             guard let self, !self.didTerminate else { return }
             if errorCode != 0 {
+                self.removeSplashEscapeMonitor()
+                self.splashState.invalidate()
+                self.isSplashVisible = false
+                self.gamepad.isSplashVisible = false
                 self.statsTimer?.invalidate()
                 self.statsTimer = nil
                 self.gamepad.stop()
@@ -149,6 +223,7 @@ final class LumaMacStreamSession: NSObject, ObservableObject, ConnectionCallback
         let name = stageName.map { String(cString: $0) } ?? "Connecting"
         DispatchQueue.main.async { [weak self] in
             self?.stageText = "Starting \(name)…"
+            self?.splashState.updateConnectionStage(name)
         }
     }
 
@@ -157,13 +232,23 @@ final class LumaMacStreamSession: NSObject, ObservableObject, ConnectionCallback
     nonisolated func stageFailed(_ stageName: UnsafePointer<CChar>!, withError errorCode: Int32, portTestFlags: Int32) {
         let name = stageName.map { String(cString: $0) } ?? "connection"
         DispatchQueue.main.async { [weak self] in
-            self?.errorMessage = "Stage '\(name)' failed (error \(errorCode))."
+            guard let self else { return }
+            self.removeSplashEscapeMonitor()
+            self.splashState.invalidate()
+            self.isSplashVisible = false
+            self.gamepad.isSplashVisible = false
+            self.errorMessage = "Stage '\(name)' failed (error \(errorCode))."
         }
     }
 
     nonisolated func launchFailed(_ message: String!) {
         DispatchQueue.main.async { [weak self] in
-            self?.errorMessage = message ?? "Failed to launch app on host."
+            guard let self else { return }
+            self.removeSplashEscapeMonitor()
+            self.splashState.invalidate()
+            self.isSplashVisible = false
+            self.gamepad.isSplashVisible = false
+            self.errorMessage = message ?? "Failed to launch app on host."
         }
     }
 
@@ -195,7 +280,15 @@ final class LumaMacStreamSession: NSObject, ObservableObject, ConnectionCallback
 
     nonisolated func videoContentShown() {
         DispatchQueue.main.async { [weak self] in
-            self?.isConnected = true
+            guard let self else { return }
+            self.isConnected = true
+            self.splashState.markFirstFrameRendered()
+        }
+    }
+
+    nonisolated func videoNonBlackContentShown() {
+        DispatchQueue.main.async { [weak self] in
+            self?.splashState.markNonBlackFrameRendered()
         }
     }
 }

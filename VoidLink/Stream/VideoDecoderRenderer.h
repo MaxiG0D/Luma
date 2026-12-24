@@ -51,6 +51,8 @@ typedef struct {
 - (uint64_t)renderedInterpolatedFrameCount;
 - (void)optimizeRefreshRate;
 - (void)resetFramePacing;
+- (void)armNonBlackFrameProbe;
+- (void)disarmNonBlackFrameProbe;
 
 - (int)submitDecodeBuffer:(unsigned char *)data
                    length:(int)length

@@ -1536,6 +1536,9 @@ double rc_expo(double x, double expo) {
         if(ControllerNavigator.radialMenuView) return;
     }
     if(![StreamFrameViewController sharedInstance]) return;
+#if !TARGET_OS_TV
+    if([StreamFrameViewController sharedInstance].isLaunchSplashVisible) return;
+#endif
     MainFrameViewController* mainFrameVC =(MainFrameViewController* )ControllerUtil.delegate;
     if(mainFrameVC.settingsExpandedInStreamView) return;
     [ControllerUtil stopListeningPrimaryControllerWithStopListenToRadialMenuButton:true];

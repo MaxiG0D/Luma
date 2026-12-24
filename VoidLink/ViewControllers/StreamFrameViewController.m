@@ -10,6 +10,7 @@
 //
 
 #import <AVKit/AVKit.h>
+#import <QuartzCore/QuartzCore.h>
 #import "StreamFrameViewController.h"
 #import "MainFrameViewController.h"
 #import "VideoDecoderRenderer.h"
@@ -173,8 +174,10 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
     CustomEdgeSlideGestureRecognizer *_slideToSettingsRecognizer;
     CustomEdgeSlideGestureRecognizer *_slideToToolboxRecognizer;
     LumaBottomCornerPullGestureRecognizer *_bottomCornerMenuRecognizer;
+    LumaCornerPullPeekOverlayView *_cornerPullPeekOverlay;
     CustomTapGestureRecognizer *_oscLayoutTapRecoginizer;
     LayoutOnScreenControlsViewController *_layoutOnScreenControlsVC;
+    LumaLaunchSplashHostController *_launchSplashVC;
 
 #endif
     MicHandler* micHandler;
@@ -411,25 +414,96 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
     return _settings.enablePIP;
 }
 
+- (BOOL)isLaunchSplashVisible {
+    return _launchSplashVC != nil && _launchSplashVC.isSplashVisible;
+}
+
+- (void)presentLaunchSplashIfNeeded {
+    if (_launchSplashVC != nil || self.streamConfig == nil) {
+        return;
+    }
+    __weak StreamFrameViewController *weakSelf = self;
+    _launchSplashVC = [[LumaLaunchSplashHostController alloc] initWithStreamConfig:self.streamConfig
+                                                                    onDismissBegin:^{
+        StreamFrameViewController *strongSelf = weakSelf;
+        if (!strongSelf) return;
+        [strongSelf->_streamMan.videoRenderer disarmNonBlackFrameProbe];
+        if (!strongSelf.mainFrameViewcontroller.settingsExpandedInStreamView) {
+            [strongSelf setUserInteractionEnabledForStreamView:YES];
+            [strongSelf reinitiatePrimaryControllerForLuma];
+        }
+    }
+                                                                 onDismissComplete:^{
+        [weakSelf removeLaunchSplash];
+    }
+                                                                    onBlockerToast:^(NSString *message) {
+        [weakSelf updateTransientHUDText:message position:TransientHUDPositionCenter duration:4.0];
+    }];
+    _launchSplashVC.onHostReadyNeedNonBlackFrame = ^{
+        StreamFrameViewController *strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (strongSelf->_streamMan && strongSelf->_streamMan.videoRenderer) {
+            [strongSelf->_streamMan.videoRenderer armNonBlackFrameProbe];
+        } else {
+            [strongSelf->_launchSplashVC markNonBlackFrameRendered];
+        }
+    };
+    _launchSplashVC.view.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addChildViewController:_launchSplashVC];
+    [self.view addSubview:_launchSplashVC.view];
+    [NSLayoutConstraint activateConstraints:@[
+        [_launchSplashVC.view.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [_launchSplashVC.view.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [_launchSplashVC.view.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [_launchSplashVC.view.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+    ]];
+    [_launchSplashVC didMoveToParentViewController:self];
+    [self setUserInteractionEnabledForStreamView:NO];
+}
+
+- (void)removeLaunchSplash {
+    [_streamMan.videoRenderer disarmNonBlackFrameProbe];
+    if (!_launchSplashVC) return;
+    LumaLaunchSplashHostController *splash = _launchSplashVC;
+    _launchSplashVC = nil;
+    [splash tearDown];
+    [splash willMoveToParentViewController:nil];
+    [splash.view removeFromSuperview];
+    [splash removeFromParentViewController];
+}
+
 - (void)reinitiatePrimaryControllerForLuma {
     [_controllerSupport reinitiatePrimaryController];
 }
 
 - (void)presentLumaStreamMenu {
+    [self presentLumaStreamMenuFromCornerPull:NO];
+}
+
+- (void)presentLumaStreamMenuFromCornerPull:(BOOL)openedFromCornerPull {
     if (![NSThread isMainThread]) {
-        dispatch_async(dispatch_get_main_queue(), ^{ [self presentLumaStreamMenu]; });
+        dispatch_async(dispatch_get_main_queue(), ^{ [self presentLumaStreamMenuFromCornerPull:openedFromCornerPull]; });
         return;
     }
     if ([self.presentedViewController isKindOfClass:[LumaStreamMenuViewController class]]) {
+        [_cornerPullPeekOverlay resetImmediately];
         [(LumaStreamMenuViewController *)self.presentedViewController dismissFromHost];
         return;
     }
     if (self.presentedViewController != nil) {
+        [_cornerPullPeekOverlay resetImmediately];
         return;
     }
+    if (!openedFromCornerPull) {
+        [_cornerPullPeekOverlay resetImmediately];
+    }
     [_streamView saveStreamingGameProfileChanges];
-    LumaStreamMenuViewController *menuVC = [[LumaStreamMenuViewController alloc] initWithStreamFrameViewController:self];
-    [self presentViewController:menuVC animated:NO completion:nil];
+    LumaStreamMenuViewController *menuVC = [[LumaStreamMenuViewController alloc] initWithStreamFrameViewController:self openedFromCornerPull:openedFromCornerPull];
+    __weak typeof(self) weakSelf = self;
+    [self presentViewController:menuVC animated:NO completion:^{
+        typeof(self) strongSelf = weakSelf;
+        [strongSelf->_cornerPullPeekOverlay resetImmediately];
+    }];
 }
 
 - (void)dismissLumaStreamMenuIfPresented {
@@ -530,9 +604,59 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 
 #pragma mark - Stream Gestures
 
+#if !TARGET_OS_TV
+- (void)ensureCornerPullPeekOverlay {
+    if (_cornerPullPeekOverlay == nil) {
+        _cornerPullPeekOverlay = [[LumaCornerPullPeekOverlayView alloc] initWithFrame:self.view.bounds];
+        _cornerPullPeekOverlay.translatesAutoresizingMaskIntoConstraints = NO;
+        [self.view addSubview:_cornerPullPeekOverlay];
+        [NSLayoutConstraint activateConstraints:@[
+            [_cornerPullPeekOverlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+            [_cornerPullPeekOverlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+            [_cornerPullPeekOverlay.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+            [_cornerPullPeekOverlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor]
+        ]];
+    } else if (_cornerPullPeekOverlay.superview != self.view) {
+        [self.view addSubview:_cornerPullPeekOverlay];
+    }
+}
+
+- (void)handleBottomCornerPullGesture:(LumaBottomCornerPullGestureRecognizer *)recognizer {
+    if (self.presentedViewController != nil || _launchSplashVC != nil) {
+        [_cornerPullPeekOverlay resetImmediately];
+        return;
+    }
+
+    [self ensureCornerPullPeekOverlay];
+
+    if (recognizer.state == UIGestureRecognizerStateBegan) {
+        [_cornerPullPeekOverlay updateMetadataWithAppName:self.streamConfig.appName
+                                                    width:(NSInteger)self.streamConfig.width
+                                                   height:(NSInteger)self.streamConfig.height
+                                                      fps:(NSInteger)self.streamConfig.frameRate
+                                              bitrateKbps:(NSInteger)self.streamConfig.bitRate
+                                                    isHDR:self.streamConfig.enableHdr];
+        [self.view bringSubviewToFront:_cornerPullPeekOverlay];
+    }
+
+    [_cornerPullPeekOverlay updateFor:recognizer];
+
+    if (recognizer.state == UIGestureRecognizerStateEnded && recognizer.didCommitTrigger) {
+        if (_streamOnboarding) {
+            [_streamOnboarding dismiss];
+            _streamOnboarding = nil;
+        }
+        [self presentLumaStreamMenuFromCornerPull:YES];
+    }
+}
+#endif
+
 - (void)configGestures{
 #if !TARGET_OS_TV
-    _bottomCornerMenuRecognizer = [[LumaBottomCornerPullGestureRecognizer alloc] initWithTarget:self action:@selector(edgeSwiped)];
+    [_cornerPullPeekOverlay resetImmediately];
+    [self ensureCornerPullPeekOverlay];
+
+    _bottomCornerMenuRecognizer = [[LumaBottomCornerPullGestureRecognizer alloc] initWithTarget:self action:@selector(handleBottomCornerPullGesture:)];
     _bottomCornerMenuRecognizer.excludePencilEvent = _oscProfile.disablePencilSlideGestures;
     _bottomCornerMenuRecognizer.delaysTouchesBegan = NO;
     _bottomCornerMenuRecognizer.delaysTouchesEnded = NO;
@@ -1278,6 +1402,7 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 - (void)viewDidLoad
 {
     VLSharedStreamFrameViewController = self;
+    self.view.multipleTouchEnabled = YES;
     _viewJustLoaded = true;
     viewIsBeingResized = false;
     _magnifierViewportInteractionActive = false;
@@ -1370,12 +1495,6 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
     _tipLabel.textAlignment = NSTextAlignmentCenter;
     _tipLabel.center = CGPointMake(self.view.frame.size.width / 2, self.view.frame.size.height * 0.9);
     
-    _streamMan = [[StreamManager alloc] initWithConfig:self.streamConfig
-                                            renderView:_streamVideoRenderView
-                                   connectionCallbacks:self];
-    NSOperationQueue* opQueue = [[NSOperationQueue alloc] init];
-    [opQueue addOperation:_streamMan];
-    
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(streamVirtualOffsetGeometryChanged:)
                                                  name:PublicUtils.hingeStatusDidChangeNotification object:nil];
@@ -1429,9 +1548,16 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
     
     [self updateTheme];
     
+#if TARGET_OS_TV
     [self.view addSubview:_stageLabel];
     [self.view addSubview:_spinner];
     [self.view addSubview:_tipLabel];
+#else
+    _stageLabel.hidden = YES;
+    _spinner.hidden = YES;
+    _tipLabel.hidden = YES;
+    [_spinner stopAnimating];
+#endif
     
     if ([_settings.renderingBackend intValue] == RENDER_METAL) {
         // Metal view for video
@@ -1440,12 +1566,26 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
                                                                     framerate:[self->_settings.framerate floatValue]
                                                                      settings:self->_settings
                                                                metricsHandler:self.imguiView.metricsHandler];
+        __weak StreamFrameViewController *weakSelf = self;
+        self.metalViewController.onFirstFrameRendered = ^{
+            [weakSelf videoContentShown];
+        };
         self.metalViewController.view.userInteractionEnabled = NO;
         [self addChildViewController:self.metalViewController];
         // Insert Metal view at the bottom of the view hierarchy
         [self.view insertSubview:self.metalViewController.view atIndex:0];
         [self.metalViewController didMoveToParentViewController:self];
     }
+
+#if !TARGET_OS_TV
+    [self presentLaunchSplashIfNeeded];
+#endif
+
+    _streamMan = [[StreamManager alloc] initWithConfig:self.streamConfig
+                                            renderView:_streamVideoRenderView
+                                   connectionCallbacks:self];
+    NSOperationQueue* opQueue = [[NSOperationQueue alloc] init];
+    [opQueue addOperation:_streamMan];
     
     ControllerUtil.gamepadArrivalReported = false;
     
@@ -1900,6 +2040,9 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
             self.metalViewController = nil;
             NSLog(@"Metal renderer stopped and cleaned up.");
         }
+#if !TARGET_OS_TV
+        [self removeLaunchSplash];
+#endif
         [NativeTouchPointer cleanUpContext];
         [[NSNotificationCenter defaultCenter] removeObserver:self];
         for(UIView* view in self.view.subviews){
@@ -2110,6 +2253,7 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 
 - (void)returnToMainFrame {
 #if !TARGET_OS_TV
+    [self removeLaunchSplash];
     _streamConnected = NO;
     _pendingKeyboardMouseConnectionTip = NO;
     _pendingKeyboardMouseStreamingTip = NO;
@@ -2145,6 +2289,15 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
     [_statsUpdateTimer invalidate];
     _statsUpdateTimer = nil;
     
+#if !TARGET_OS_TV
+    if (self.navigationController.view.layer) {
+        CATransition *transition = [CATransition animation];
+        transition.duration = 0.24;
+        transition.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        transition.type = kCATransitionFade;
+        [self.navigationController.view.layer addAnimation:transition forKey:kCATransition];
+    }
+#endif
     [self.navigationController popToRootViewControllerAnimated:NO];
     
     _extWindow = nil;
@@ -2425,6 +2578,10 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
         // Devices connected before the observers were installed emit no new connection event.
         [self checkConnectedKeyboardMouseTip];
         [self startStreamOnboardingIfNeeded];
+        if (self->_launchSplashVC) {
+            [self.view bringSubviewToFront:self->_launchSplashVC.view];
+            [self->_launchSplashVC markConnectionStarted];
+        }
 #endif
         
         if (self->_settings.statsOverlayEnabled) {
@@ -2440,6 +2597,7 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 - (void)connectionTerminated:(int)errorCode {
 #if !TARGET_OS_TV
     dispatch_async(dispatch_get_main_queue(), ^{
+        [self->_launchSplashVC dismissForError];
         [self dismissStreamWidgetTipsWithEndingSession:YES];
         self->_streamConnected = NO;
         self->_pendingKeyboardMouseConnectionTip = NO;
@@ -2547,6 +2705,16 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 
 - (void) stageStarting:(const char*)stageName {
     Log(LOG_I, @"Starting %s", stageName);
+#if !TARGET_OS_TV
+    if (stageName != NULL) {
+        NSString *stageString = [NSString stringWithUTF8String:stageName];
+        if (stageString) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self->_launchSplashVC updateConnectionStage:stageString];
+            });
+        }
+    }
+#endif
     return;
     dispatch_async(dispatch_get_main_queue(), ^{
         NSString* lowerCase = [NSString stringWithFormat:@"%s ...", stageName];
@@ -2638,6 +2806,7 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 - (void) stageFailed:(const char*)stageName withError:(int)errorCode portTestFlags:(int)portTestFlags {
 #if !TARGET_OS_TV
     dispatch_async(dispatch_get_main_queue(), ^{
+        [self->_launchSplashVC dismissForError];
         [self endStreamOrientationLock];
     });
 #endif
@@ -2687,6 +2856,7 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
     
     dispatch_async(dispatch_get_main_queue(), ^{
 #if !TARGET_OS_TV
+        [self->_launchSplashVC dismissForError];
         [self endStreamOrientationLock];
 #endif
         // Allow the display to go to sleep now
@@ -2804,6 +2974,9 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
     dispatch_async(dispatch_get_main_queue(), ^{
         [self->_spinner stopAnimating];
         [self.view setBackgroundColor:[UIColor blackColor]];
+#if !TARGET_OS_TV
+        [self->_launchSplashVC markFirstFrameRendered];
+#endif
 
         if (@available(iOS 15.0, *)) {
             if (self->_settings.enablePIP) {
@@ -2815,6 +2988,14 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
                 }
             }
         }
+    });
+}
+
+- (void) videoNonBlackContentShown {
+    dispatch_async(dispatch_get_main_queue(), ^{
+#if !TARGET_OS_TV
+        [self->_launchSplashVC markNonBlackFrameRendered];
+#endif
     });
 }
 

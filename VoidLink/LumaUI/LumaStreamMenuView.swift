@@ -52,6 +52,7 @@ struct LumaStreamMenuView: View {
     let streamHeight: Int
     let streamFPS: Int
     let isHDR: Bool
+    let openedFromCornerPull: Bool
 
     let onResume: () -> Void
     let onDisconnect: () -> Void
@@ -103,6 +104,7 @@ struct LumaStreamMenuView: View {
         streamHeight: Int,
         streamFPS: Int,
         isHDR: Bool,
+        openedFromCornerPull: Bool = false,
         onResume: @escaping () -> Void,
         onDisconnect: @escaping () -> Void,
         onQuitApp: @escaping () -> Void,
@@ -121,6 +123,7 @@ struct LumaStreamMenuView: View {
         self.streamHeight = streamHeight
         self.streamFPS = streamFPS
         self.isHDR = isHDR
+        self.openedFromCornerPull = openedFromCornerPull
         self.onResume = onResume
         self.onDisconnect = onDisconnect
         self.onQuitApp = onQuitApp
@@ -154,6 +157,8 @@ struct LumaStreamMenuView: View {
                     let needsScroll = fullSize.height < 360 ||
                         (selectedTab == .shortcuts && (isAddingShortcut || shortcutStore.shortcuts.count > 8))
 
+                    let useCornerPullEntry = openedFromCornerPull && !isDismissing
+
                     ZStack {
                         LinearGradient(
                             colors: [
@@ -163,7 +168,7 @@ struct LumaStreamMenuView: View {
                             startPoint: .top,
                             endPoint: .bottom
                         )
-                        .opacity(isPresented ? Double(max(0.0, 1.0 - dragDismissOffset / 260.0)) : 0)
+                        .opacity(isPresented ? Double(max(0.0, 1.0 - dragDismissOffset / 260.0)) : (useCornerPullEntry ? 0.65 : 0))
                         .ignoresSafeArea()
                         .contentShape(Rectangle())
                         .onTapGesture {
@@ -180,12 +185,15 @@ struct LumaStreamMenuView: View {
 
                             VStack(spacing: 14) {
                                 popoverCard(isNarrow: isNarrow, maxHeight: maxCardHeight, needsScroll: needsScroll)
+                                    .scaleEffect(isPresented ? 1.0 : (useCornerPullEntry ? 0.985 : 1.0))
+                                    .offset(y: isPresented ? 0 : (useCornerPullEntry ? 10 : 0))
+                                    .opacity(isPresented ? 1 : (useCornerPullEntry ? 0.92 : 1))
                                 floatingDock(isNarrow: isNarrow)
                             }
                             .padding(.horizontal, symmetricSide)
                             .padding(.bottom, bottomInset)
-                            .offset(y: (isPresented ? 0 : 220) + dragDismissOffset)
-                            .opacity(isPresented ? Double(max(0.25, 1.0 - dragDismissOffset / 240.0)) : 0)
+                            .offset(y: (isPresented ? 0 : (useCornerPullEntry ? 0 : 220)) + dragDismissOffset)
+                            .opacity(isPresented ? Double(max(0.25, 1.0 - dragDismissOffset / 240.0)) : (useCornerPullEntry ? 1.0 : 0))
                             .simultaneousGesture(
                                 DragGesture(minimumDistance: 12)
                                     .onChanged { value in
@@ -242,7 +250,7 @@ struct LumaStreamMenuView: View {
         .onAppear {
             activeProfileName = OSCProfilesManager.sharedManager(.zero).getSelectedProfile().name
             ctrlMouseEnabled = ControllerNavigator.controllerMouseEnabled
-            withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+            withAnimation(.spring(response: openedFromCornerPull ? 0.24 : 0.30, dampingFraction: 0.88)) {
                 isPresented = true
             }
             configureGamepad()

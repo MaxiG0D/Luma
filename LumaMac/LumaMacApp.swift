@@ -117,13 +117,15 @@ private struct LumaMacRootView: View {
     @State private var streamSession: LumaMacStreamSession?
 
     var body: some View {
-        Group {
+        ZStack {
             if let session = streamSession {
                 LumaMacStreamContainerView(
                     session: session,
                     settingsStore: settingsStore,
                     appName: coordinator.activeStreamAppName
                 )
+                .transition(.opacity)
+                .zIndex(1)
             } else {
                 LumaHomeView(viewModel: homeViewModel)
                     .overlay(alignment: .top) {
@@ -145,8 +147,11 @@ private struct LumaMacRootView: View {
                     .onDisappear {
                         homeViewModel.setVisible(false)
                     }
+                    .transition(.opacity)
+                    .zIndex(0)
             }
         }
+        .animation(.easeInOut(duration: 0.28), value: streamSession != nil)
         .navigationTitle(streamSession != nil ? coordinator.activeStreamAppName : "Luma")
         .preferredColorScheme(.dark)
         .onAppear {
@@ -156,14 +161,25 @@ private struct LumaMacRootView: View {
         }
         .onChange(of: coordinator.activeStreamConfig) { newConfig in
             if let newConfig {
-                let session = LumaMacStreamSession(config: newConfig, settingsStore: settingsStore)
+                let launchInfo = coordinator.activeStreamLaunchInfo ?? LumaLaunchAppInfo(streamConfig: newConfig)
+                let session = LumaMacStreamSession(
+                    config: newConfig,
+                    settingsStore: settingsStore,
+                    launchInfo: launchInfo
+                )
                 session.onTerminate = { quitApp in
-                    streamSession = nil
+                    withAnimation(.easeInOut(duration: 0.28)) {
+                        streamSession = nil
+                    }
                     coordinator.streamDidEnd(quitApp: quitApp)
                 }
-                streamSession = session
+                withAnimation(.easeInOut(duration: 0.28)) {
+                    streamSession = session
+                }
             } else {
-                streamSession = nil
+                withAnimation(.easeInOut(duration: 0.28)) {
+                    streamSession = nil
+                }
             }
         }
         .sheet(isPresented: $coordinator.showingAddHost) {

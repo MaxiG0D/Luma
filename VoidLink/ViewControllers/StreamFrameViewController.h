@@ -91,6 +91,7 @@ typedef NS_ENUM(NSInteger, TransientHUDPosition) {
 - (void)presentLumaStreamMenu;
 - (void)dismissLumaStreamMenuIfPresented;
 - (void)reinitiatePrimaryControllerForLuma;
+@property (nonatomic, readonly) BOOL isLaunchSplashVisible;
 @property (nonatomic, readonly) BOOL isStatsOverlayEnabled;
 @property (nonatomic, readonly) BOOL isGamepadOverlayEnabled;
 @property (nonatomic, readonly) BOOL isPIPEnabledInSettings;

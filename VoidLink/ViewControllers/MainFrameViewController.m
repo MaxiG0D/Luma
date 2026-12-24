@@ -9,6 +9,7 @@
 //
 
 @import ImageIO;
+#import <QuartzCore/QuartzCore.h>
 
 #import "MainFrameViewController.h"
 #import "SceneDelegate.h"
@@ -688,7 +689,7 @@ static NSMutableSet* hostList;
         // [self switchToAppView];
         [self updateAppsForHost:_selectedHost];
         [self prepareToStreamApp:self.sortedAppList.firstObject];
-        [self performSegueWithIdentifier:@"createStreamFrame" sender:nil];
+        [self presentStreamFrame];
         return;
     }
 }
@@ -1469,10 +1470,31 @@ static NSMutableSet* hostList;
     }];
 }
 
+- (void)presentStreamFrame {
+#if !TARGET_OS_TV
+    StreamFrameViewController *vc = [[StreamFrameViewController alloc] init];
+    vc.mainFrameViewcontroller = self;
+    vc.streamConfig = _streamConfig;
+    streamFrameViewController = vc;
+    NSLog(@"streamVC fade push... %lu %f", (uintptr_t)streamFrameViewController, CACurrentMediaTime());
+
+    if (self.navigationController.view.layer) {
+        CATransition *transition = [CATransition animation];
+        transition.duration = 0.28;
+        transition.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        transition.type = kCATransitionFade;
+        [self.navigationController.view.layer addAnimation:transition forKey:kCATransition];
+    }
+    [self.navigationController pushViewController:vc animated:NO];
+#else
+    [self performSegueWithIdentifier:@"createStreamFrame" sender:nil];
+#endif
+}
+
 - (void)launchApp:(TemporaryApp *)app {
     if(self.revealViewController.isStreaming) return;
     [self prepareToStreamApp:app];
-    [self performSegueWithIdentifier:@"createStreamFrame" sender:nil];
+    [self presentStreamFrame];
 }
 
 - (void)appLongClicked:(TemporaryApp *)app view:(UIView *)view {
@@ -1521,7 +1543,7 @@ static NSMutableSet* hostList;
             [self prepareToStreamApp:app];
         }
 
-        [self performSegueWithIdentifier:@"createStreamFrame" sender:nil];
+        [self presentStreamFrame];
     }]];
     
     if (currentApp != nil) {
@@ -1576,7 +1598,7 @@ static NSMutableSet* hostList;
         [self appLongClicked:app view:view];
     } else {
         [self prepareToStreamApp:app];
-        [self performSegueWithIdentifier:@"createStreamFrame" sender:nil];
+        [self presentStreamFrame];
     }
 }
 

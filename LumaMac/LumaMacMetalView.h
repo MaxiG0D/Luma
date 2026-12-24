@@ -14,6 +14,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface LumaMacMetalView : NSView
 
 @property (nonatomic, readonly, nullable) CAMetalLayer *metalLayer;
+@property (nonatomic, copy, nullable) void (^onFirstFrameRendered)(void);
 
 - (instancetype)initWithFrame:(NSRect)frameRect
                     framerate:(float)framerate

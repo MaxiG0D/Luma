@@ -8,6 +8,7 @@ import SwiftUI
 
 struct LumaMacStreamContainerView: View {
     @ObservedObject var session: LumaMacStreamSession
+    @ObservedObject var splashState: LumaLaunchSplashState
     @ObservedObject var settingsStore: LumaMacSettingsStore
     @ObservedObject private var shortcutStore = LumaShortcutStore.shared
 
@@ -18,6 +19,7 @@ struct LumaMacStreamContainerView: View {
 
     init(session: LumaMacStreamSession, settingsStore: LumaMacSettingsStore, appName: String) {
         self.session = session
+        self.splashState = session.splashState
         self.settingsStore = settingsStore
         self.appName = appName
         self._localVolume = State(initialValue: settingsStore.localVolume)
@@ -29,8 +31,12 @@ struct LumaMacStreamContainerView: View {
 
             LumaMacStreamView(session: session, settingsStore: settingsStore)
 
-            if !session.isConnected && session.errorMessage == nil {
-                connectingOverlay
+            if !splashState.isRemoved && session.errorMessage == nil {
+                LumaLaunchSplashView(
+                    state: splashState,
+                    platformHint: "Esc / B"
+                )
+                .zIndex(10)
             }
 
             if session.showStats && !session.statsText.isEmpty {
@@ -64,9 +70,10 @@ struct LumaMacStreamContainerView: View {
                 }
                 .allowsHitTesting(false)
                 .transition(.opacity)
+                .zIndex(20)
             }
 
-            if !session.isMouseCaptured && !session.showMenu && session.isConnected {
+            if !session.isMouseCaptured && !session.showMenu && !session.isSplashVisible && session.isConnected {
                 VStack {
                     HStack {
                         Spacer()
@@ -101,10 +108,12 @@ struct LumaMacStreamContainerView: View {
             if session.showMenu {
                 streamMenuOverlay
                     .transition(.opacity)
+                    .zIndex(25)
             }
 
             if let error = session.errorMessage {
                 errorOverlay(message: error)
+                    .zIndex(30)
             }
         }
         .preferredColorScheme(.dark)
@@ -123,32 +132,6 @@ struct LumaMacStreamContainerView: View {
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("LumaMacQuitRemoteApp"))) { _ in
             session.disconnect(quitApp: true)
         }
-    }
-
-    private var connectingOverlay: some View {
-        VStack(spacing: 14) {
-            ProgressView()
-                .progressViewStyle(CircularProgressViewStyle(tint: LumaPalette.activeText))
-                .scaleEffect(1.1)
-            Text(appName)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundColor(LumaPalette.textPrimary)
-            Text(session.stageText)
-                .font(.system(size: 13))
-                .foregroundColor(LumaPalette.textSecondary)
-            Button("Cancel") {
-                session.disconnect(quitApp: false)
-            }
-            .buttonStyle(.plain)
-            .font(.system(size: 12.5, weight: .medium))
-            .foregroundColor(LumaPalette.textSecondary)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background(Capsule().fill(Color.white.opacity(0.08)))
-            .padding(.top, 4)
-        }
-        .padding(28)
-        .modifier(LumaSmokedGlassModifier(cornerRadius: 22))
     }
 
     private func errorOverlay(message: String) -> some View {

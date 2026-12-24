@@ -147,6 +147,7 @@ static void setCurrentColorSpaceName(NSString *name) {
 
     // https://developer.apple.com/documentation/metal/synchronizing-cpu-and-gpu-work?language=objc
     dispatch_semaphore_t _inFlightSemaphore;
+    BOOL _didNotifyFirstFrame;
 }
 
 @synthesize inFlightSemaphore = _inFlightSemaphore;
@@ -174,6 +175,7 @@ static void setCurrentColorSpaceName(NSString *name) {
         _lastPresented = 0.0f;
         _inFlightSemaphore = dispatch_semaphore_create(MaxFramesInFlight);
         _isStopping = NO;
+        _didNotifyFirstFrame = NO;
 
         CFStringRef keys[1] = {kCVMetalTextureUsage};
         NSUInteger values[1] = {MTLTextureUsageShaderRead};
@@ -867,6 +869,14 @@ static void setCurrentColorSpaceName(NSString *name) {
 
         [commandBuffer commit];
         [commandBuffer waitUntilCompleted];
+
+        if (!_didNotifyFirstFrame) {
+            _didNotifyFirstFrame = YES;
+            void (^handler)(void) = self.onFirstFrameRendered;
+            if (handler) {
+                dispatch_async(dispatch_get_main_queue(), handler);
+            }
+        }
     }
 }
 

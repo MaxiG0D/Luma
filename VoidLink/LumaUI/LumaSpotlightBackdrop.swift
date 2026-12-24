@@ -35,7 +35,7 @@ final class LumaSpotlightArtLoader: ObservableObject {
     private let queue = DispatchQueue(label: "com.max.luma.spotlightArt", qos: .userInitiated)
     private let cache: NSCache<NSString, Prepared> = {
         let cache = NSCache<NSString, Prepared>()
-        cache.countLimit = 8
+        cache.countLimit = 16
         return cache
     }()
     private var currentKey: String?
@@ -50,11 +50,48 @@ final class LumaSpotlightArtLoader: ObservableObject {
         #endif
     }()
 
-    func show(_ item: LumaAppItem?, thumbnail: LumaPlatformImage?, isMissingArt: Bool) {
+    func show(_ item: LumaAppItem?, thumbnail: LumaPlatformImage?, isMissingArt: Bool, heroBackdrop: LumaPlatformImage? = nil) {
         guard let item, !item.isDesktop else {
             showHorizon()
             return
         }
+
+        // Prefer widescreen 16:9 Playnite hero art whenever available, keeping sharp boxart for the hero cover.
+        if let heroBackdrop {
+            let key = "\(item.id)#hero#\(ObjectIdentifier(heroBackdrop).hashValue)"
+            if key == currentKey {
+                if heroCover?.itemID != item.id, let fallbackCover = thumbnail?.lumaCGImage {
+                    heroCover = (item.id, fallbackCover)
+                }
+                return
+            }
+            currentKey = key
+
+            if let prepared = cache.object(forKey: key as NSString) {
+                apply(prepared, itemID: item.id, anchor: 0.05)
+                if prepared.cover == nil, let fallbackCover = thumbnail?.lumaCGImage {
+                    heroCover = (item.id, fallbackCover)
+                }
+                return
+            }
+
+            let path = AppAssetManager.boxArtPath(for: item.app)
+            let fallbackCover = thumbnail?.lumaCGImage
+            queue.async { [weak self] in
+                guard let self, self.isCurrent(key) else { return }
+                let cover = path.flatMap(Self.loadCover) ?? fallbackCover
+                guard let heroCG = heroBackdrop.lumaCGImage,
+                      let blurred = Self.blurredHeroBackdrop(from: heroCG) else { return }
+                let prepared = Prepared(cover: cover, backdrop: blurred)
+                self.cache.setObject(prepared, forKey: key as NSString)
+                DispatchQueue.main.async {
+                    guard self.currentKey == key else { return }
+                    self.apply(prepared, itemID: item.id, anchor: 0.05)
+                }
+            }
+            return
+        }
+
         guard let thumbnail else {
             // Until the art is known to be missing, keep what is on screen.
             if isMissingArt { present(key: "title", image: nil, anchor: 0) }
@@ -116,11 +153,11 @@ final class LumaSpotlightArtLoader: ObservableObject {
         push(image: image, anchor: anchor)
     }
 
-    private func apply(_ prepared: Prepared, itemID: String) {
+    private func apply(_ prepared: Prepared, itemID: String, anchor: CGFloat = 0.10) {
         if let cover = prepared.cover {
             heroCover = (itemID, cover)
         }
-        push(image: prepared.backdrop, anchor: 0.10)
+        push(image: prepared.backdrop, anchor: anchor)
     }
 
     private func push(image: CGImage?, anchor: CGFloat) {
@@ -144,7 +181,7 @@ final class LumaSpotlightArtLoader: ObservableObject {
     }
 
     /// Blurs once at a fixed working width, so nothing is blurred while scrolling.
-    private static func blurredBackdrop(from art: CGImage, blurShare: CGFloat) -> CGImage? {
+    static func blurredBackdrop(from art: CGImage, blurShare: CGFloat = defaultBlurShare) -> CGImage? {
         let workingWidth: CGFloat = 1200
         let scale = workingWidth / CGFloat(art.width)
         let input = CIImage(cgImage: art)
@@ -155,6 +192,27 @@ final class LumaSpotlightArtLoader: ObservableObject {
             .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.2])
         return context.createCGImage(output, from: input.extent.integral.insetBy(dx: 1, dy: 1))
     }
+
+    /// Subtle photographic blur (`radius: 4`) for 16:9 Playnite hero backdrops so Home text & grid stay crisp and legible.
+    static func blurredHeroBackdrop(from art: CGImage) -> CGImage? {
+        let workingWidth: CGFloat = 1440
+        let scale = min(1.0, workingWidth / CGFloat(max(art.width, 1)))
+        let input = CIImage(cgImage: art)
+            .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale])
+        let output = input
+            .clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 4.0])
+            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.12])
+        return context.createCGImage(output, from: input.extent.integral.insetBy(dx: 1, dy: 1))
+    }
+
+    static let defaultBlurShare: CGFloat = {
+        #if os(macOS)
+        return 6 / 1584
+        #else
+        return UIDevice.current.userInterfaceIdiom == .phone ? 4 / 520 : 5 / 1000
+        #endif
+    }()
 }
 
 extension LumaPlatformImage {

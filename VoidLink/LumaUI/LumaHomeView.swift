@@ -95,6 +95,15 @@ struct LumaHomeView: View {
         viewModel.selectedApp.flatMap { viewModel.boxArtImages[$0.id] }
     }
 
+    private var selectedHeroBackdrop: LumaPlatformImage? {
+        guard let selected = viewModel.selectedApp,
+              let hero = viewModel.selectedHeroBackdrop,
+              hero.itemID == selected.id else {
+            return nil
+        }
+        return hero.image
+    }
+
     private var isSelectedArtMissing: Bool {
         viewModel.selectedApp.map { viewModel.missingArtIDs.contains($0.id) } ?? false
     }
@@ -118,11 +127,17 @@ struct LumaHomeView: View {
         .onAppear(perform: updateSpotlight)
         .onChange(of: viewModel.selectedApp?.id) { _ in updateSpotlight() }
         .onChange(of: selectedArt.map(ObjectIdentifier.init)) { _ in updateSpotlight() }
+        .onChange(of: viewModel.selectedHeroBackdrop) { _ in updateSpotlight() }
         .onChange(of: isSelectedArtMissing) { _ in updateSpotlight() }
     }
 
     private func updateSpotlight() {
-        artLoader.show(viewModel.selectedApp, thumbnail: selectedArt, isMissingArt: isSelectedArtMissing)
+        artLoader.show(
+            viewModel.selectedApp,
+            thumbnail: selectedArt,
+            isMissingArt: isSelectedArtMissing,
+            heroBackdrop: selectedHeroBackdrop
+        )
     }
 
     @ViewBuilder

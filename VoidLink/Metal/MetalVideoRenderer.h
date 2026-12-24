@@ -24,6 +24,7 @@
 @property (atomic) BOOL isStopping;
 @property (nonatomic) BOOL hdrEnabled;
 @property (nonatomic, readonly, nonnull) dispatch_semaphore_t inFlightSemaphore;
+@property (nonatomic, copy, nullable) void (^onFirstFrameRendered)(void);
 
 - (instancetype _Nonnull )initWithMetalDevice:(id<MTLDevice>_Nonnull)device drawablePixelFormat:(MTLPixelFormat)drawablePixelFormat settings:(TemporarySettings* _Nonnull )currentSettings;
 

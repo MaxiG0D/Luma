@@ -284,6 +284,7 @@
 		E7A500000000000000000012 /* Swift/EasyTierDiscoveryCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7A500000000000000000001 /* Swift/EasyTierDiscoveryCoordinator.swift */; };
 		E82000000000000000000004 /* FoundationSunUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = E82000000000000000000003 /* FoundationSunUtils.swift */; };
 		E82000000000000000000005 /* FoundationSunUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = E82000000000000000000003 /* FoundationSunUtils.swift */; };
+		E82000000000000000000007 /* LumaLaunchStatusClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E82000000000000000000006 /* LumaLaunchStatusClient.swift */; };
 		F5C11000000000000000000B /* FoundationClipboardProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5C110000000000000000001 /* FoundationClipboardProtocol.swift */; };
 		F5C11000000000000000000C /* FoundationClipboardHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5C110000000000000000002 /* FoundationClipboardHTTP.swift */; };
 		F5C11000000000000000000D /* ClipboardHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5C110000000000000000003 /* ClipboardHelper.swift */; };
@@ -347,6 +348,7 @@
 		C1A000020000000000000104 /* LumaLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000104 /* LumaLibraryView.swift */; };
 		C1A000020000000000000105 /* LumaHomeChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000105 /* LumaHomeChrome.swift */; };
 		C1A000020000000000000106 /* LumaHomeFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000106 /* LumaHomeFixture.swift */; };
+		C1A000020000000000000107 /* LumaLaunchSplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000107 /* LumaLaunchSplashView.swift */; };
 		F01000000000000000000010 /* CryptoManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89460619F646E200339C8A /* CryptoManager.m */; };
 		F01000000000000000000011 /* IdManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB53E1421BE5DC4400CD6ECE /* IdManager.m */; };
 		F01000000000000000000012 /* mkcert.c in Sources */ = {isa = PBXBuildFile; fileRef = FB89460719F646E200339C8A /* mkcert.c */; };
@@ -394,6 +396,7 @@
 		F01000000000000000000104 /* LumaLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000104 /* LumaLibraryView.swift */; };
 		F01000000000000000000105 /* LumaHomeChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000105 /* LumaHomeChrome.swift */; };
 		F01000000000000000000106 /* LumaHomeFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000106 /* LumaHomeFixture.swift */; };
+		F01000000000000000000107 /* LumaLaunchSplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000107 /* LumaLaunchSplashView.swift */; };
 		F01000000000000000000039 /* LumaHomeViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000008 /* LumaHomeViewModel.swift */; };
 		F0100000000000000000003A /* LumaGamepadRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000002 /* LumaGamepadRouter.swift */; };
 		F0100000000000000000003B /* LumaShortcutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000007 /* LumaShortcutStore.swift */; };
@@ -415,6 +418,7 @@
 		F0100000000000000000005F /* LumaMacSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0100000000000000000005E /* LumaMacSheets.swift */; };
 		F01000000000000000000061 /* LumaMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000060 /* LumaMacApp.swift */; };
 		F0100000000000000000006D /* FoundationSunUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = E82000000000000000000003 /* FoundationSunUtils.swift */; };
+		F0100000000000000000006E /* LumaLaunchStatusClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E82000000000000000000006 /* LumaLaunchStatusClient.swift */; };
 		F01000000000000000000062 /* libmoonlight-common-macos.a in Frameworks */ = {isa = PBXBuildFile; fileRef = F01000000000000000000002 /* libmoonlight-common-macos.a */; };
 		F01000000000000000000063 /* OpenSSL in Frameworks */ = {isa = PBXBuildFile; productRef = F01000000000000000000008 /* OpenSSL */; };
 		F01000000000000000000064 /* libopus-macos.a in Frameworks */ = {isa = PBXBuildFile; fileRef = F01000000000000000000005 /* libopus-macos.a */; };
@@ -677,6 +681,7 @@
 		E7A400000000000000000002 /* Swift/EasyTierNetworksViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Swift/EasyTierNetworksViewController.swift; sourceTree = "<group>"; };
 		E7A500000000000000000001 /* Swift/EasyTierDiscoveryCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Swift/EasyTierDiscoveryCoordinator.swift; sourceTree = "<group>"; };
 		E82000000000000000000003 /* FoundationSunUtils.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundationSunUtils.swift; sourceTree = "<group>"; };
+		E82000000000000000000006 /* LumaLaunchStatusClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaLaunchStatusClient.swift; sourceTree = "<group>"; };
 		F5C110000000000000000001 /* FoundationClipboardProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundationClipboardProtocol.swift; sourceTree = "<group>"; };
 		F5C110000000000000000002 /* FoundationClipboardHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundationClipboardHTTP.swift; sourceTree = "<group>"; };
 		F5C110000000000000000003 /* ClipboardHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardHelper.swift; sourceTree = "<group>"; };
@@ -790,6 +795,7 @@
 		C1A000010000000000000104 /* LumaLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaLibraryView.swift; sourceTree = "<group>"; };
 		C1A000010000000000000105 /* LumaHomeChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaHomeChrome.swift; sourceTree = "<group>"; };
 		C1A000010000000000000106 /* LumaHomeFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaHomeFixture.swift; sourceTree = "<group>"; };
+		C1A000010000000000000107 /* LumaLaunchSplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaLaunchSplashView.swift; sourceTree = "<group>"; };
 		F01000000000000000000005 /* libopus-macos.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = "libopus-macos.a"; path = libs/opus/lib/macOS/libopus.a; sourceTree = "<group>"; };
 		F01000000000000000000006 /* Luma.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Luma.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F0100000000000000000003E /* LumaMac-Prefix.pch */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "LumaMac-Prefix.pch"; sourceTree = "<group>"; };
@@ -1417,6 +1423,7 @@
 				F5C110000000000000000002 /* FoundationClipboardHTTP.swift */,
 				F5C110000000000000000003 /* ClipboardHelper.swift */,
 				E82000000000000000000003 /* FoundationSunUtils.swift */,
+				E82000000000000000000006 /* LumaLaunchStatusClient.swift */,
 				FB89460F19F646E200339C8A /* HttpManager.h */,
 				FB89461019F646E200339C8A /* HttpManager.m */,
 				C893FD550000000000000012 /* USBStreamTunnel.swift */,
@@ -1489,6 +1496,7 @@
 				C1A000010000000000000104 /* LumaLibraryView.swift */,
 				C1A000010000000000000105 /* LumaHomeChrome.swift */,
 				C1A000010000000000000106 /* LumaHomeFixture.swift */,
+				C1A000010000000000000107 /* LumaLaunchSplashView.swift */,
 			);
 			path = LumaUI;
 			sourceTree = "<group>";
@@ -1952,6 +1960,7 @@
 				F5C11000000000000000000C /* FoundationClipboardHTTP.swift in Sources */,
 				F5C11000000000000000000D /* ClipboardHelper.swift in Sources */,
 				E82000000000000000000004 /* FoundationSunUtils.swift in Sources */,
+				E82000000000000000000007 /* LumaLaunchStatusClient.swift in Sources */,
 				D7319C4B31AF000100000002 /* HostSettingsSwiftUI.swift in Sources */,
 				A5E771022FFF100100000002 /* SettingsSwiftUI.swift in Sources */,
 				C1A000020000000000000001 /* LumaTheme.swift in Sources */,
@@ -1969,6 +1978,7 @@
 				C1A000020000000000000104 /* LumaLibraryView.swift in Sources */,
 				C1A000020000000000000105 /* LumaHomeChrome.swift in Sources */,
 				C1A000020000000000000106 /* LumaHomeFixture.swift in Sources */,
+				C1A000020000000000000107 /* LumaLaunchSplashView.swift in Sources */,
 				C081DBA90000500000000002 /* TipDialogCoordinator.swift in Sources */,
 				A5E771042FFF100100000004 /* SettingsControls.swift in Sources */,
 				A1D500022FFC000100000001 /* authored_haptics_engine.cpp in Sources */,
@@ -2154,6 +2164,7 @@
 				F01000000000000000000104 /* LumaLibraryView.swift in Sources */,
 				F01000000000000000000105 /* LumaHomeChrome.swift in Sources */,
 				F01000000000000000000106 /* LumaHomeFixture.swift in Sources */,
+				F01000000000000000000107 /* LumaLaunchSplashView.swift in Sources */,
 				F01000000000000000000039 /* LumaHomeViewModel.swift in Sources */,
 				F0100000000000000000003A /* LumaGamepadRouter.swift in Sources */,
 				F0100000000000000000003B /* LumaShortcutStore.swift in Sources */,
@@ -2173,6 +2184,7 @@
 				F0100000000000000000005F /* LumaMacSheets.swift in Sources */,
 				F01000000000000000000061 /* LumaMacApp.swift in Sources */,
 				F0100000000000000000006D /* FoundationSunUtils.swift in Sources */,
+				F0100000000000000000006E /* LumaLaunchStatusClient.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

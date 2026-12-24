@@ -111,6 +111,11 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
     BOOL _awaitingKeyframeAfterDroppedFrames;
     BOOL _cleanedUp;
 
+    // Optional post-launch non-black frame probe (only active between host ready and
+    // first non-black game frame; zero overhead during normal gameplay).
+    atomic_bool _waitingForNonBlackFrame;
+    CFTimeInterval _lastNonBlackProbeTime;
+
     // CMTime playTime;
     // NSTimeInterval previousLinkTime;
 }
@@ -212,6 +217,8 @@ extern int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
     _decodedAspectRatio = aspectRatio;
     _parameterSetBuffers = [[NSMutableArray alloc] init];
     atomic_init(&_renderedInterpolatedFrameCount, 0);
+    atomic_init(&_waitingForNonBlackFrame, false);
+    _lastNonBlackProbeTime = 0.0;
 
     DataManager* dataMan = [[DataManager alloc] init];
     TemporarySettings* tempSettings = [dataMan getSettings];
@@ -862,6 +869,8 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
 }
 
 - (void)cleanup{
+    atomic_store_explicit(&_waitingForNonBlackFrame, false, memory_order_release);
+
     @synchronized([VideoDecoderRenderer class]) {
         if (sActiveRenderer == self) {
             sActiveRenderer = nil;
@@ -1535,6 +1544,12 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
             // Tell our parent VC to hide the progress indicator
             [self->_callbacks videoContentShown];
         }
+
+        // Legacy/Off pacing submits compressed sample buffers directly to AVSampleBufferDisplayLayer
+        // without decoded CVPixelBuffers, so never stall the non-black probe in these modes.
+        if (atomic_load_explicit(&self->_waitingForNonBlackFrame, memory_order_acquire)) {
+            [self notifyNonBlackContentShown];
+        }
     } else {
         OSStatus decodeStatus = [self decodeFrameWithSampleBuffer:sampleBuffer
                                                       frameNumber:du->frameNumber
@@ -1609,6 +1624,10 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
                 // serial processing queue also owns the AVSB format cache now.
                 CVPixelBufferRef pixelBuffer = CVPixelBufferRetain((CVPixelBufferRef)imageBuffer);
                 dispatch_async(self->_vtq, ^{
+                    if (atomic_load_explicit(&self->_waitingForNonBlackFrame, memory_order_acquire)) {
+                        [self probeNonBlackFrameIfNeeded:pixelBuffer];
+                    }
+
                     Frame *frame = nil;
                     if (self->_renderingBackend == RENDER_AVSB) {
                         if (self->_formatDescImageBuffer == NULL || !CMVideoFormatDescriptionMatchesImageBuffer(self->_formatDescImageBuffer, pixelBuffer)) {
@@ -1893,6 +1912,156 @@ int DrSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
             }
         }
         LiRequestIdrFrame();
+    }
+}
+
+- (void)armNonBlackFrameProbe {
+    if (_framePacingMode == FramePacingModeLegacy || _framePacingMode == FramePacingModeOff) {
+        [self notifyNonBlackContentShown];
+        return;
+    }
+    dispatch_async(_vtq, ^{
+        self->_lastNonBlackProbeTime = 0.0;
+        atomic_store_explicit(&self->_waitingForNonBlackFrame, true, memory_order_release);
+    });
+}
+
+- (void)disarmNonBlackFrameProbe {
+    atomic_store_explicit(&_waitingForNonBlackFrame, false, memory_order_release);
+}
+
+- (void)notifyNonBlackContentShown {
+    atomic_store_explicit(&_waitingForNonBlackFrame, false, memory_order_release);
+    id<ConnectionCallbacks> callbacks = _callbacks;
+    if ([callbacks respondsToSelector:@selector(videoNonBlackContentShown)]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [callbacks videoNonBlackContentShown];
+        });
+    }
+}
+
+- (void)probeNonBlackFrameIfNeeded:(CVPixelBufferRef)pixelBuffer {
+    if (!atomic_load_explicit(&_waitingForNonBlackFrame, memory_order_acquire) || pixelBuffer == NULL) {
+        return;
+    }
+
+    CFTimeInterval now = CACurrentMediaTime();
+    if (_lastNonBlackProbeTime > 0.0 && (now - _lastNonBlackProbeTime) < 0.1) {
+        return;
+    }
+    _lastNonBlackProbeTime = now;
+
+    OSType fmt = CVPixelBufferGetPixelFormatType(pixelBuffer);
+    BOOL is8BitPlanarY = NO;
+    BOOL is10BitPlanarY = NO;
+    BOOL isBGRA = NO;
+
+    switch (fmt) {
+        case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange:
+        case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange:
+        case kCVPixelFormatType_420YpCbCr8Planar:
+        case kCVPixelFormatType_420YpCbCr8PlanarFullRange:
+        case kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange:
+        case kCVPixelFormatType_444YpCbCr8BiPlanarFullRange:
+        case kCVPixelFormatType_422YpCbCr8BiPlanarVideoRange:
+        case kCVPixelFormatType_422YpCbCr8BiPlanarFullRange:
+            is8BitPlanarY = YES;
+            break;
+
+        case kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange:
+        case kCVPixelFormatType_420YpCbCr10BiPlanarFullRange:
+        case kCVPixelFormatType_444YpCbCr10BiPlanarVideoRange:
+        case kCVPixelFormatType_444YpCbCr10BiPlanarFullRange:
+        case kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange:
+        case kCVPixelFormatType_422YpCbCr10BiPlanarFullRange:
+            is10BitPlanarY = YES;
+            break;
+
+        case kCVPixelFormatType_32BGRA:
+            isBGRA = YES;
+            break;
+
+        default:
+            // Unknown pixel format: treat as non-black immediately so we never stall.
+            [self notifyNonBlackContentShown];
+            return;
+    }
+
+    if (CVPixelBufferLockBaseAddress(pixelBuffer, kCVPixelBufferLock_ReadOnly) != kCVReturnSuccess) {
+        [self notifyNonBlackContentShown];
+        return;
+    }
+
+    BOOL isNonBlack = NO;
+    const uint8_t *baseAddress = NULL;
+    size_t planeWidth = 0;
+    size_t planeHeight = 0;
+    size_t bytesPerRow = 0;
+
+    if (is8BitPlanarY || is10BitPlanarY) {
+        baseAddress = (const uint8_t *)CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 0);
+        planeWidth = CVPixelBufferGetWidthOfPlane(pixelBuffer, 0);
+        planeHeight = CVPixelBufferGetHeightOfPlane(pixelBuffer, 0);
+        bytesPerRow = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 0);
+    } else if (isBGRA) {
+        baseAddress = (const uint8_t *)CVPixelBufferGetBaseAddress(pixelBuffer);
+        planeWidth = CVPixelBufferGetWidth(pixelBuffer);
+        planeHeight = CVPixelBufferGetHeight(pixelBuffer);
+        bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer);
+    }
+
+    if (baseAddress == NULL || planeWidth == 0 || planeHeight == 0 || bytesPerRow == 0) {
+        isNonBlack = YES;
+    } else {
+        const int kCols = 8;
+        const int kRows = 6;
+        int nonBlackHits = 0;
+
+        for (int row = 0; row < kRows && nonBlackHits < 2; row++) {
+            double fy = 0.20 + 0.60 * ((double)row / (double)(kRows - 1));
+            size_t py = (size_t)(fy * (double)planeHeight);
+            if (py >= planeHeight) py = planeHeight - 1;
+            const uint8_t *rowBytes = baseAddress + py * bytesPerRow;
+
+            for (int col = 0; col < kCols && nonBlackHits < 2; col++) {
+                double fx = 0.20 + 0.60 * ((double)col / (double)(kCols - 1));
+                // Exclude small center dead-zone so a centered Windows spinning cursor never false-triggers.
+                if (fx >= 0.46 && fx <= 0.54 && fy >= 0.46 && fy <= 0.54) {
+                    continue;
+                }
+                size_t px = (size_t)(fx * (double)planeWidth);
+                if (px >= planeWidth) px = planeWidth - 1;
+
+                if (is8BitPlanarY) {
+                    if (px < bytesPerRow && rowBytes[px] > 28) {
+                        nonBlackHits++;
+                    }
+                } else if (is10BitPlanarY) {
+                    if ((px + 1) * sizeof(uint16_t) <= bytesPerRow) {
+                        const uint16_t *row16 = (const uint16_t *)rowBytes;
+                        if ((row16[px] >> 6) > 112) {
+                            nonBlackHits++;
+                        }
+                    }
+                } else if (isBGRA) {
+                    if ((px + 1) * 4 <= bytesPerRow) {
+                        const uint8_t *p = rowBytes + px * 4;
+                        uint32_t luma = (77u * (uint32_t)p[2] + 150u * (uint32_t)p[1] + 29u * (uint32_t)p[0]) >> 8;
+                        if (luma > 28) {
+                            nonBlackHits++;
+                        }
+                    }
+                }
+            }
+        }
+
+        isNonBlack = (nonBlackHits >= 2);
+    }
+
+    CVPixelBufferUnlockBaseAddress(pixelBuffer, kCVPixelBufferLock_ReadOnly);
+
+    if (isNonBlack) {
+        [self notifyNonBlackContentShown];
     }
 }
 

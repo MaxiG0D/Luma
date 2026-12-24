@@ -1559,8 +1559,7 @@ private final class ControllerNavigationSetupCoordinator {
             let position = controllerElementPosition(rawValue)
             if position == .undefined || position == .middle {
                 phase = .localRadialButtonSide
-                updateMessage("Which side of the controller is this button on?".localized)
-                ControllerNavigator.updateHudForCustomRadialMenuButtonPosition()
+                updateMessage(buttonSideMessage)
             } else {
                 phase = .streamingRadialButton
                 updateMessage("streamingRadialMenuButtonTip".localized)
@@ -1570,7 +1569,6 @@ private final class ControllerNavigationSetupCoordinator {
             guard let position = selectedPosition(from: newlyPressed) else { return }
             settings.customLocalRadialMenuButtonPosition = NSNumber(value: position.rawValue)
             phase = .streamingRadialButton
-            GamepadNavigationIllustrationHud.clearHud()
             updateMessage("streamingRadialMenuButtonTip".localized)
 
         case .streamingRadialButton:
@@ -1586,8 +1584,7 @@ private final class ControllerNavigationSetupCoordinator {
                 let position = controllerElementPosition(rawValue)
                 if position == .undefined || position == .middle {
                     phase = .streamingRadialButtonSide
-                    updateMessage("Which side of the controller is this button on?".localized)
-                    ControllerNavigator.updateHudForCustomRadialMenuButtonPosition()
+                    updateMessage(buttonSideMessage)
                 } else {
                     phase = .mouseStick
                     updateMessage(mouseStickMessage)
@@ -1598,7 +1595,6 @@ private final class ControllerNavigationSetupCoordinator {
             guard let position = selectedPosition(from: newlyPressed) else { return }
             settings.customStreamingRadialMenuButtonPosition = NSNumber(value: position.rawValue)
             phase = .mouseStick
-            GamepadNavigationIllustrationHud.clearHud()
             updateMessage(mouseStickMessage)
 
         case .mouseStick:
@@ -1679,6 +1675,16 @@ private final class ControllerNavigationSetupCoordinator {
             self?.alertController?.dismiss(animated: false)
             self?.finish(completed: true)
         }
+    }
+
+    private var buttonSideMessage: String {
+        [
+            "Which side of the controller is this button on?".localized,
+            "",
+            "D-pad ← \("Left".localized)",
+            "D-pad → \("Right".localized)",
+            "D-pad ↑ \("Centered (PlayStation)".localized)"
+        ].joined(separator: "\n")
     }
 
     private func updateMessage(_ message: String) {
@@ -2162,21 +2168,6 @@ final class SettingsSession: NSObject, ObservableObject {
     var usesMetal: Bool { itemRegistry.renderingBackend.value == SettingsRenderingBackend.metal.rawValue }
     var isAllSettings: Bool { menuMode == .all }
     var isRemovingFavorites: Bool { menuMode == .removeSettingItem }
-
-    /// Settings may remain mounted beneath ProfileSelector or an alert. Those
-    /// controllers own ControllerNavigator at that time, so a SwiftUI rerender
-    /// must not replace their HUD with Settings' action hints.
-    private var ownsControllerNavigationHUD: Bool {
-        guard let settingsController = presentingController as? SettingsViewController else {
-            return false
-        }
-        return ControllerNavigator.uiNavigationDelegate === settingsController
-    }
-
-    private func updateControllerNavigationHUDIfOwned() {
-        guard ownsControllerNavigationHUD else { return }
-        GamepadNavigationIllustrationHud.updateNavigationElements(navigationElements())
-    }
 
     fileprivate func registerNavigationScrollView(_ scrollView: UIScrollView?) {
         navigationScrollCoordinator.register(scrollView: scrollView)
@@ -4198,7 +4189,6 @@ final class SettingsSession: NSObject, ObservableObject {
         }
         UserDefaults.standard.set(hidden, forKey: Self.customResolutionOptionHiddenKey)
         normalizeHighlight()
-        updateControllerNavigationHUDIfOwned()
     }
 
     func setCustomResolution(_ enabled: Bool) {
@@ -5651,7 +5641,6 @@ final class SettingsSession: NSObject, ObservableObject {
             }
         }
         normalizeHighlight()
-        updateControllerNavigationHUDIfOwned()
     }
 
     func requestAddFavorite(for id: SettingsItemID, anchorRect: CGRect) {
@@ -6262,7 +6251,6 @@ final class SettingsSession: NSObject, ObservableObject {
             }
         }
         ControllerNavigator.controllerNavigationHighlightedView = nil
-        updateControllerNavigationHUDIfOwned()
     }
 
     private func nearestVisibleNavigationIDAbove(_ persistedID: String?) -> String? {

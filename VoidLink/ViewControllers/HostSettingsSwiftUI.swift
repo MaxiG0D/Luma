@@ -159,16 +159,10 @@ private struct HostSettingsDialogOutline: ViewModifier {
         guard let highlightedID, highlightedID.hasPrefix(prefix) else { return nil }
         return Int(highlightedID.dropFirst(prefix.count))
     }
-    private func refreshHUD(forceDisplay: Bool = false) {
-        GamepadNavigationIllustrationHud.updateNavigationElements(elements(), forceDisplay: forceDisplay)
-    }
     func displaySelectionDidAppear() {
         openDisplays()
-        // The tvOS sheet is now attached; restore its delegate and HUD in this presentation.
+        // The tvOS sheet is now attached; restore its delegate in this presentation.
         layerDidChange?(.displays)
-        if ControllerNavigator.enabled, ControllerUtil.primaryGCController != nil {
-            refreshHUD(forceDisplay: true)
-        }
     }
     func reveal() {
         guard ControllerNavigator.enabled, ControllerUtil.primaryGCController != nil else {
@@ -180,7 +174,6 @@ private struct HostSettingsDialogOutline: ViewModifier {
             let saved = remembered[layer] ?? (layer == .main ? UserDefaults.standard.string(forKey: memoryKey) : nil)
             highlightedID = saved.flatMap { nodes.contains($0) ? $0 : nil } ?? nodes.first
         }
-        refreshHUD()
     }
     func persist() {
         if layer == .main, let highlightedID { remembered[.main] = highlightedID }
@@ -203,7 +196,6 @@ private struct HostSettingsDialogOutline: ViewModifier {
         if layer == .displays, let index = index(prefix: "display-"), let store {
             store.select(store.displays[index])
         }
-        refreshHUD()
     }
     private func selectHighlightedResolution() {
         guard layer == .resolutions, let store, let index = index(prefix: "resolution-"),
@@ -216,7 +208,6 @@ private struct HostSettingsDialogOutline: ViewModifier {
         if let highlightedID, !nodes.contains(highlightedID) {
             self.highlightedID = nodes.last
         }
-        refreshHUD()
     }
     func enter(_ next: Layer, initial: String? = nil) {
         persist()
@@ -230,7 +221,6 @@ private struct HostSettingsDialogOutline: ViewModifier {
         if navigationEnabled { registersAnchors = true }
         highlightedID = navigationEnabled ? nextID : nil
         layerDidChange?(next)
-        refreshHUD()
     }
     func openDisplays() {
         guard layer != .displays, let store else { return }
@@ -315,7 +305,6 @@ private struct HostSettingsDialogOutline: ViewModifier {
             else { resolutionEditor.setWidthByController(resolutionEditor.width + step) }
         default: break
         }
-        refreshHUD()
     }
     func shortPress() {
         reveal()
@@ -705,9 +694,6 @@ private struct HostSettingsAddressField: UIViewRepresentable {
     }
     static func dismantleUIView(_ field: Field, coordinator: Coordinator) {
         field.resignFirstResponder()
-#if os(tvOS)
-        GamepadNavigationIllustrationHud.setTvOSSystemTextInputActive(false)
-#endif
     }
     final class Field: UITextField {
         private var requestedKeyboard = false
@@ -730,10 +716,6 @@ private struct HostSettingsAddressField: UIViewRepresentable {
             parent.onReturn()
             return false
         }
-#if os(tvOS)
-        func textFieldDidBeginEditing(_ textField: UITextField) { GamepadNavigationIllustrationHud.setTvOSSystemTextInputActive(true) }
-        func textFieldDidEndEditing(_ textField: UITextField) { GamepadNavigationIllustrationHud.setTvOSSystemTextInputActive(false) }
-#endif
     }
 }
 

@@ -672,8 +672,6 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     if(PublicUtils.isTVOS){
         if(tvOSRemoteTextInputLoopActive) return;
         
-        [GamepadNavigationIllustrationHud setTvOSSystemTextInputActive:YES];
-        
         keyInputField.placeholder = [LocalizationHelper localizedStringForKey:@"tvOSRemoteTextInputPlaceholder"];
         keyInputField.accessibilityIdentifier = @"streamRemoteTextField";
         keyInputField.inputView.hidden = true;
@@ -726,7 +724,6 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
 - (void)tvOSRemotePlayPauseTapped:(NSNotification *)notification {
     NSLog(@"StreamView received Play/Pause tap");
     tvOSRemoteTextInputLoopActive = NO;
-    [GamepadNavigationIllustrationHud setTvOSSystemTextInputActive:NO];
     [keyInputField resignFirstResponder];
     [keyInputField removeFromSuperview];
     [tvOSRemoteTextInputTip removeFromSuperview];
@@ -2356,7 +2353,6 @@ static CGFloat previousRollAngle = 0;
 - (void)cleanUp{
 #if TARGET_OS_TV
     tvOSRemoteTextInputLoopActive = NO;
-    [GamepadNavigationIllustrationHud setTvOSSystemTextInputActive:NO];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:VoidLinkTvOSRemoteMenuTappedNotification object:nil];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:VoidLinkTvOSRemotePlayPauseTappedNotification object:nil];
 #endif

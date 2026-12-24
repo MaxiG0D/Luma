@@ -216,7 +216,6 @@ final class ControllerNavigator: NSObject {
     private static weak var previousUINavigationDelegate: ControllerUINavigationDelegate?
     private static var swapABXY = false
     @objc static var radialMenuView: RadialMenuOverlayView?
-    @objc static var stickReleasedInRadialMenu: Bool = false
     @objc static var radialMenuButton: ControllerElement = .leftShoulder
     @objc static var radialMenuButtonPool: NSMutableSet {
         let pool:NSMutableSet = NSMutableSet()
@@ -250,7 +249,6 @@ final class ControllerNavigator: NSObject {
             if enabled {
                 if let settingViewVC = uiNavigationDelegate as? SettingsViewController {
                     settingViewVC.highlightViewForControllerNavigator(by: "controllerNavigationStack")
-                    GamepadNavigationIllustrationHud.updateHud()
                 }
             }
             else {
@@ -279,14 +277,6 @@ final class ControllerNavigator: NSObject {
     private static var controllerMouseFrameRate = 60
     @objc static var controllerMouseEnabled: Bool {
         return radialMenuState == .mouseModeEnabled
-    }
-    private static var controllerMouseNavigationElements: [ControllerNavigationElement] {
-        var elements = [ControllerNavigationElement]()
-        elements.append(ControllerNavigationElement(control:ControllerNavigator.controllerMouseStick, action: "moveCursor"))
-        elements.append(ControllerNavigationElement(control:ControllerNavigator.controllerMouseLeftButton, action: "leftButton"))
-        elements.append(ControllerNavigationElement(control:ControllerNavigator.controllerMouseRightButton, action: "rightButton"))
-        elements.append(ControllerNavigationElement(control:ControllerNavigator.controllerMouseStick.position == .left ? .rightStick : .leftStick, action: "verticalHorizontalScroll"))
-        return elements
     }
     
     static var settingsFavoriteReorderActive: Bool = false
@@ -331,7 +321,7 @@ final class ControllerNavigator: NSObject {
             }
             uiNavigationDelegate = delegate
             listenToRadialMenuButton()
-            GamepadNavigationIllustrationHud.updateHud()
+            refreshStreamSystemGestures()
         }
     }
 
@@ -354,16 +344,15 @@ final class ControllerNavigator: NSObject {
         if uiNavigationDelegate is StreamFrameViewController {
             if radialMenuState == .mouseModeEnabled {
                 startControllerMouse()
-                // GamepadNavigationIllustrationHud.updateNavigationElements(controllerMouseNavigationElements)
                 return
             }
             ControllerSupport.sharedInstance()?.reinitiatePrimaryController()
-            GamepadNavigationIllustrationHud.updateHud()
+            refreshStreamSystemGestures()
             return;
         }
         
         restartListening()
-        GamepadNavigationIllustrationHud.updateHud()
+        refreshStreamSystemGestures()
         if let mainFrameVC = uiNavigationDelegate as? MainFrameViewController {
             mainFrameVC.restoreControllerNavigationHighlight()
         }
@@ -387,15 +376,15 @@ final class ControllerNavigator: NSObject {
         uiNavigationDelegate?.restoreControllerNavigationHighlightAfterSettingsModeSwitch()
     }
     
-    @objc static func updateHudForCustomRadialMenuButtonPosition() {
-        var elements: [ControllerNavigationElement] = []
-        elements.append(ControllerNavigationElement(control: .dpadLeft, action: "Left"))
-        elements.append(ControllerNavigationElement(control: .dpadRight, action: "Right"))
-        elements.append(ControllerNavigationElement(control: .dpadUp, action: "Centered (PlayStation)"))
-        GamepadNavigationIllustrationHud.updateNavigationElements(elements, forceDisplay: true)
+    /// The system re-reads the stream's deferred screen edges after controller focus changes.
+    private static func refreshStreamSystemGestures() {
+#if !os(tvOS)
+        PublicUtils.runOnMain {
+            StreamFrameViewController.sharedInstance()?.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
+        }
+#endif
     }
-    
-    
+
     /// Controller Mouse
 
     @objc static func startControllerMouse() {
@@ -404,12 +393,6 @@ final class ControllerNavigator: NSObject {
         startControllerMouseTimer(frameRate: controllerMouseFrameRate)
         ControllerUtil.stopListeningPrimaryController()
         listenToControllerMouse()
-        DispatchQueue.main.async {
-            GamepadNavigationIllustrationHud.updateNavigationElements(controllerMouseNavigationElements)
-            DispatchQueue.main.asyncAfter(deadline: .now()+2) {
-                GamepadNavigationIllustrationHud.clearHud()
-            }
-        }
     }
     
     @objc static func configureControllerMouse(with settings: TemporarySettings) {
@@ -561,7 +544,7 @@ final class ControllerNavigator: NSObject {
     @objc static func start() {
         guard let controller = ControllerUtil.primaryGCController, controller.extendedGamepad != nil else { return }
         restartListening()
-        GamepadNavigationIllustrationHud.updateHud()
+        refreshStreamSystemGestures()
     }
 
     @objc static func stop() {
@@ -569,7 +552,6 @@ final class ControllerNavigator: NSObject {
         settingsSectionNavigationHoldActive = false
         radialMenuView?.dismiss()
         radialMenuView = nil
-        GamepadNavigationIllustrationHud.clearHud()
         clearNavigationHighlights()
     }
 
@@ -760,13 +742,11 @@ final class ControllerNavigator: NSObject {
         let radialMenuStick: ControllerElement = radialMenuButtonPosition == .right ? .leftStick : .rightStick
         ControllerUtil.listenPrimaryControllerStick(radialMenuStick) { offsetVector in
             if ControllerNavigator.shouldBlockAppControllerNavigator {return}
-            GamepadNavigationIllustrationHud.updateActionState(for: radialMenuStick, isInAction: hypot(offsetVector.dx, offsetVector.dy) >= 0.1)
             if let selectedItem = radialMenuView?.updateSelection(
                 xOffset: offsetVector.dx,
                 yOffset: offsetVector.dy
             ) {
                 PublicUtils.runOnMain {
-                    stickReleasedInRadialMenu = true
                     performRadialMenuAction(selectedItem)
                 }
             }
@@ -785,7 +765,6 @@ final class ControllerNavigator: NSObject {
         ControllerUtil.listenPrimaryControllerButton(radialMenuButton) { pressed in
             guard PublicUtils.isTVOS || !mainFrameVC.isStreaming() || enableStreamingControllerNavigation else { return }
             if ControllerNavigator.shouldBlockAppControllerNavigator {return}
-            GamepadNavigationIllustrationHud.updateActionState(for: radialMenuButton, isInAction: pressed)
             if pressed {
                 radialMenuPressDownTimestamp = CACurrentMediaTime()
                 radialMenuDelayTimer?.clean()
@@ -821,7 +800,6 @@ final class ControllerNavigator: NSObject {
         }
         radialMenuButtonPressed = false
         radialMenuDelayTimer?.clean()
-        stickReleasedInRadialMenu = false
         if radialMenuView == nil, let vc = uiNavigationDelegate as? StreamFrameViewController, vc.hasNoPresentedVC {
             ControllerSupport.sharedInstance()?.sendNavigationButtonPress()
             return
@@ -842,7 +820,6 @@ final class ControllerNavigator: NSObject {
         if let uiNavigationDelegate = uiNavigationDelegate, !mainFrameVC.isStreaming() || mainFrameVC.settingsExpandedInStreamView || uiNavigationDelegate is ToolboxViewController || isProfileSelectorNavigationDelegate(uiNavigationDelegate) || uiNavigationDelegate is ControllerMenuNavigationDelegate {
             let verticalNavigationAxis: ControllerElement = ControllerNavigator.radialMenuButtonPosition == .right ? .leftStickY : .rightStickY
             ControllerUtil.listenPrimaryControllerStickAxis(verticalNavigationAxis, threshold: 0.6) {state in
-                GamepadNavigationIllustrationHud.updateActionState(for: verticalNavigationAxis, isInAction: state != .orderedSame)
                 // Invalidate queued repeats even if an overlay now blocks navigation.
                 if state == .orderedSame {
                     navigationTimer?.clean()
@@ -875,14 +852,12 @@ final class ControllerNavigator: NSObject {
                 }
             }
             ControllerUtil.listenPrimaryControllerButton(upNavButton) {pressed in 
-                GamepadNavigationIllustrationHud.updateActionState(for: upNavButton, isInAction: pressed)
                 if pressed {
                     if ControllerNavigator.shouldBlockAppControllerNavigator {return}
                     uiNavigationDelegate.navigateByController(downward: false)
                 }
             }
             ControllerUtil.listenPrimaryControllerButton(downNavButton) {pressed in
-                GamepadNavigationIllustrationHud.updateActionState(for: downNavButton, isInAction: pressed)
                 if pressed {
                     if ControllerNavigator.shouldBlockAppControllerNavigator {return}
                     uiNavigationDelegate.navigateByController(downward: true)
@@ -893,7 +868,6 @@ final class ControllerNavigator: NSObject {
         if let uiNavigationDelegate = uiNavigationDelegate, !mainFrameVC.isStreaming() || uiNavigationDelegate is ToolboxViewController || isProfileSelectorNavigationDelegate(uiNavigationDelegate) || uiNavigationDelegate is ControllerMenuNavigationDelegate {
             let horizontalNavigationAxis: ControllerElement = ControllerNavigator.radialMenuButtonPosition == .right ? .leftStickX : .rightStickX
             ControllerUtil.listenPrimaryControllerStickAxis(horizontalNavigationAxis, threshold: 0.6) {state in
-                GamepadNavigationIllustrationHud.updateActionState(for: horizontalNavigationAxis, isInAction: state != .orderedSame)
                 guard radialMenuView == nil else {return}
                 if ControllerNavigator.shouldBlockAppControllerNavigator {return}
                 switch state {
@@ -914,14 +888,12 @@ final class ControllerNavigator: NSObject {
                 }
             }
             ControllerUtil.listenPrimaryControllerButton(leftNavButton) {pressed in
-                GamepadNavigationIllustrationHud.updateActionState(for: leftNavButton, isInAction: pressed)
                 if pressed {
                     if ControllerNavigator.shouldBlockAppControllerNavigator {return}
                     uiNavigationDelegate.navigateByController(forward: false)
                 }
             }
             ControllerUtil.listenPrimaryControllerButton(rightNavButton) {pressed in
-                GamepadNavigationIllustrationHud.updateActionState(for: rightNavButton, isInAction: pressed)
                 if pressed {
                     if ControllerNavigator.shouldBlockAppControllerNavigator {return}
                     uiNavigationDelegate.navigateByController(forward: true)
@@ -935,17 +907,14 @@ final class ControllerNavigator: NSObject {
         guard radialMenuState == .mouseModeEnabled else { return }
         ControllerUtil.listenPrimaryControllerButton(controllerMouseLeftButton){ pressed in
             if ControllerNavigator.shouldBlockAppControllerNavigator {return}
-            GamepadNavigationIllustrationHud.updateActionState(for: controllerMouseLeftButton, isInAction: pressed)
             LiSendMouseButtonEvent(CChar(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE), BUTTON_LEFT)
         }
         ControllerUtil.listenPrimaryControllerButton(controllerMouseRightButton){ pressed in
             if ControllerNavigator.shouldBlockAppControllerNavigator {return}
-            GamepadNavigationIllustrationHud.updateActionState(for: controllerMouseRightButton, isInAction: pressed)
             LiSendMouseButtonEvent(CChar(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE), BUTTON_RIGHT)
         }
         ControllerUtil.listenPrimaryControllerStick(controllerMouseStick){ offsetVector in
             if ControllerNavigator.shouldBlockAppControllerNavigator {return}
-            GamepadNavigationIllustrationHud.updateActionState(for: controllerMouseStick, isInAction: hypot(offsetVector.dx, offsetVector.dy) >= 0.1)
             // print("performRadialMenuAction mouse \(offsetVector) \(CACurrentMediaTime())")
             controllerMouseInputX = offsetVector.dx
             controllerMouseInputY = offsetVector.dy
@@ -953,7 +922,6 @@ final class ControllerNavigator: NSObject {
         let wheelStick: ControllerElement = controllerMouseStick == .rightStick ? .leftStick : .rightStick
         ControllerUtil.listenPrimaryControllerStick(wheelStick) { offsetVector in
             if ControllerNavigator.shouldBlockAppControllerNavigator {return}
-            GamepadNavigationIllustrationHud.updateActionState(for: wheelStick, isInAction: hypot(offsetVector.dx, offsetVector.dy) >= 0.1)
             controllerMouseWheelInputX = offsetVector.dx
             controllerMouseWheelInputY = offsetVector.dy
         }
@@ -962,12 +930,10 @@ final class ControllerNavigator: NSObject {
     @objc static func restartListening() {
         guard enabled else {
             ControllerUtil.stopListeningPrimaryController(stopListenToRadialMenuButton: true)
-            GamepadNavigationIllustrationHud.clearHud()
             return
         }
                         
         ControllerUtil.stopListeningPrimaryController()
-        GamepadNavigationIllustrationHud.resetActionStates()
         
         guard let mainFrameVC = radialMenuDelegate as? MainFrameViewController else {return}
         
@@ -979,7 +945,6 @@ final class ControllerNavigator: NSObject {
         if let uiNavigationDelegate = uiNavigationDelegate, !mainFrameVC.isStreaming() || mainFrameVC.settingsExpandedInStreamView || uiNavigationDelegate is ToolboxViewController || isProfileSelectorNavigationDelegate(uiNavigationDelegate) {
             let verticalNavigationAxis: ControllerElement = ControllerNavigator.radialMenuButtonPosition == .right ? .leftStickY : .rightStickY
             ControllerUtil.listenPrimaryControllerStickAxis(verticalNavigationAxis, threshold: 0.6) {state in
-                GamepadNavigationIllustrationHud.updateActionState(for: verticalNavigationAxis, isInAction: state != .orderedSame)
                 guard radialMenuView == nil else {return}
                 switch state {
                 case .orderedAscending:
@@ -1009,7 +974,6 @@ final class ControllerNavigator: NSObject {
         if let uiNavigationDelegate = uiNavigationDelegate, !mainFrameVC.isStreaming() || uiNavigationDelegate is ToolboxViewController || isProfileSelectorNavigationDelegate(uiNavigationDelegate) {
             let horizontalNavigationAxis: ControllerElement = ControllerNavigator.radialMenuButtonPosition == .right ? .leftStickX : .rightStickX
             ControllerUtil.listenPrimaryControllerStickAxis(horizontalNavigationAxis, threshold: 0.6) {state in
-                GamepadNavigationIllustrationHud.updateActionState(for: horizontalNavigationAxis, isInAction: state != .orderedSame)
                 guard radialMenuView == nil else {return}
                 switch state {
                 case .orderedAscending:
@@ -1048,7 +1012,6 @@ final class ControllerNavigator: NSObject {
                 ControllerUtil.listenPrimaryControllerButton(buttonNavigation.control) {pressed in
                     if ControllerNavigator.shouldBlockAppControllerNavigator {return}
                     buttonNavigation.isInAction = pressed
-                    GamepadNavigationIllustrationHud.updateActionState(for: buttonNavigation.control, isInAction: pressed)
                     uiNavigationDelegate.uiButtonActionForControllerNavigator(pressed: pressed, from: buttonNavigation)
                     // print("buttonElement.control \(buttonElement.control.displayName) \(pressed)")
                     if !pressed {
@@ -2460,13 +2423,6 @@ extension SettingsViewController: ControllerUINavigationDelegate {
             return
         }
         
-        var navigations = self.getNavigationElements()
-        let shouldShowReadTip = (view as? UIStackView).map { $0.hasInfoTag || $0.isGameProfileSetting } ?? false
-        if !shouldShowReadTip {
-            navigations.removeAll { $0.action == "readTip" }
-        }
-        GamepadNavigationIllustrationHud.updateNavigationElements(navigations)
-
         clearControllerNavigationHighlight()
         ControllerNavigator.controllerNavigationHighlightedView = view
 
@@ -2948,9 +2904,6 @@ extension ControllerCollectionNavigationDelegate {
            !collectionView.indexPathsForVisibleItems.contains(indexPath) {
             collectionView.scrollToItem(at: indexPath, at: [.centeredHorizontally, .centeredVertically], animated: false)
         }
-#if os(tvOS)
-        mainFrameVC.refreshAppTopShelfNavigationHud()
-#endif
     }
 
     private func restoreFirstControllerNavigationItemIfNeeded() {
@@ -3102,9 +3055,6 @@ extension ControllerCollectionNavigationDelegate {
                 if let cell = collectionView.cellForItem(at: indexPath) {
                     mainFrameVC.applyAppNavigationHighlight(to: cell, at: indexPath)
                 }
-#if os(tvOS)
-                mainFrameVC.refreshAppTopShelfNavigationHud()
-#endif
                 return
             }
             self.applyControllerNavigationHighlightWhenCellIsReady(at: indexPath, generation: highlightGeneration, remainingAttempts: 8)
@@ -3121,7 +3071,6 @@ extension ControllerCollectionNavigationDelegate {
         if let cell = collectionView.cellForItem(at: indexPath) {
             applyControllerNavigationHighlight(to: cell, highlighted: true)
             ControllerNavigator.controllerNavigationHighlightedView = controllerNavigationHighlightTargetView(for: cell)
-            (self as? HostCollectionViewController)?.refreshHostNavigationHudIfActive()
             return
         }
 
@@ -3144,10 +3093,6 @@ extension ControllerCollectionNavigationDelegate {
             self.controllerNavigationHighlightGeneration += 1
             self.controllerNavigationSelectedIndexPath = nil
             ControllerNavigator.controllerNavigationHighlightedView = nil
-            (self as? HostCollectionViewController)?.refreshHostNavigationHudIfActive()
-#if os(tvOS)
-            (self as? MainFrameViewController)?.refreshAppTopShelfNavigationHud()
-#endif
         }
     }
 
@@ -3198,14 +3143,6 @@ extension MainFrameViewController {
 
 @available(iOS 13.0, *)
 extension MainFrameViewController {
-#if os(tvOS)
-    fileprivate func refreshAppTopShelfNavigationHud() {
-        guard ControllerNavigator.uiNavigationDelegate === self,
-              ControllerNavigator.radialMenuView == nil else { return }
-        GamepadNavigationIllustrationHud.updateHud()
-    }
-#endif
-
     fileprivate var canApplyAppNavigationHighlight: Bool {
         isInAppView() && viewIfLoaded?.window != nil && !collectionView.isHidden &&
             (isShowingDeeplinkNavigationHighlight ||

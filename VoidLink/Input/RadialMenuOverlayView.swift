@@ -124,8 +124,6 @@ final class RadialMenuOverlayView: UIView {
             hostingController.view.leadingAnchor.constraint(equalTo: leadingAnchor),
             hostingController.view.trailingAnchor.constraint(equalTo: trailingAnchor)
         ])
-        
-        GamepadNavigationIllustrationHud.updateNavigationElements(self.getNavigationElements())
     }
 
     private func observeThemeChanges() {

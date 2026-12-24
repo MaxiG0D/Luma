@@ -143,17 +143,6 @@ NSNotificationName const VoidLinkTvOSRemotePlayPauseTappedNotification = @"VoidL
     return _contentViewController.shouldAutorotate;
 }
 
-- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
-    [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
-    __weak UIWindow *window = self.viewIfLoaded.window;
-    [coordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> context) {} completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
-        // Re-read the final traits and safe area after the transition settles.
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.06 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [GamepadNavigationIllustrationHud refreshForWindowTransition:window];
-        });
-    }];
-}
-
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
     return _contentViewController.supportedInterfaceOrientations;
 }

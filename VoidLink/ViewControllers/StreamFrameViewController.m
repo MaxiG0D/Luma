@@ -2124,9 +2124,6 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             if(ControllerNavigator.radialMenuView) [ControllerNavigator updateRadialMenu];
         });
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            if(ControllerNavigator.streamingRadialMenuButton == ControllerElementSpecial)  [GamepadNavigationIllustrationHud updateHudWithForceDisplay:true];
-        });
     }
     
     [_streamView saveStreamingGameProfileChanges];

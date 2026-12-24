@@ -570,13 +570,6 @@ static NSMutableSet* hostList;
     self.revealViewController.mainFrameIsInHostView = true;  // to allow orientation change only in app view, tell top view controller the mainframe is not in host view
     
     if (@available(iOS 13.0, *)){
-#if !TARGET_OS_TV
-        if (_lumaHomeHostVC == nil) {
-            [GamepadNavigationIllustrationHud showInKeyWindow];
-        }
-#else
-        [GamepadNavigationIllustrationHud showInKeyWindow];
-#endif
         [ControllerNavigator setUINavigationDelegate:self.isInAppView ? self.hostCollectionVC : self.hostCollectionVC];
         if(ControllerNavigator.radialMenuView.superview) [ControllerNavigator updateRadialMenu];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -2457,7 +2450,6 @@ static NSMutableSet* hostList;
         hostViewTitleLabel.textColor = ThemeManager.textColor;
     }
     
-    if (@available(iOS 13.0, *)) [GamepadNavigationIllustrationHud updateCurrentTheme];
 
     [self.hostCollectionVC updateTheme];
     [self updateAppCollectionTheme];
@@ -2676,7 +2668,6 @@ static NSMutableSet* hostList;
     // [self logAppCollectionLayout:@"parent-layout-completed"];
     [self updateLegacyCompactProfilesNavigationIcon];
     [self updateHosts];
-    // if (@available(iOS 13.0, *)) [GamepadNavigationIllustrationHud showInKeyWindow];
 }
 
 - (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
@@ -2866,15 +2857,6 @@ static NSMutableSet* hostList;
     // [self setupHostViewTitle];
     // [self reloadScrollHostView]; //remove this for proper test
     [self attachWaterMark];
-#if !TARGET_OS_TV
-    if (@available(iOS 13.0, *)) {
-        if (_lumaHomeHostVC == nil) {
-            [GamepadNavigationIllustrationHud showInKeyWindow];
-        }
-    }
-#else
-    if (@available(iOS 13.0, *)) [GamepadNavigationIllustrationHud showInKeyWindow];
-#endif
 
 // #if !TARGET_OS_TV
     

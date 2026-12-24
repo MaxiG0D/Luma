@@ -503,7 +503,6 @@ final class DeeplinkCoordinator: NSObject {
                                       artworkPath: app.flatMap { AppAssetManager.boxArtPath(for: $0) })
             }
             TVTopShelfContentProvider.topShelfContentDidChange()
-            GamepadNavigationIllustrationHud.updateHud()
             let message = removed ? "Removed from Top Shelf".localized
                                   : LocalizationHelper.localizedString(forKey: "Added “%@” to Top Shelf", name)
             showNotice(message, in: presenter)

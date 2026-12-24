@@ -1410,7 +1410,6 @@ import UIKit
         if #available(iOS 13.0, *) {
             if ControllerNavigator.enabled {
                 ControllerNavigator.start()
-                GamepadNavigationIllustrationHud.updateNavigationElements(ControllerNavigator.uiNavigationDelegate?.getNavigationElements() ?? [])
                 ControllerNavigator.restoreUINavigationHighlight()
             }
         }

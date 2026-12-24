@@ -193,7 +193,6 @@ final class SettingsViewController: UIViewController, RearNavigationBarMenuDeleg
             setSwiftUISettingsMenuMode(SettingsMenuMode.favorite.rawValue)
             DispatchQueue.main.async {
                 if ControllerNavigator.radialMenuView?.superview != nil { ControllerNavigator.updateRadialMenu() }
-                GamepadNavigationIllustrationHud.updateHud(forceDisplay: false)
                 if ControllerUtil.primaryGCController != nil { ControllerNavigator.restoreSettingsModeSwitchHighlight() }
             }
             return
@@ -206,7 +205,6 @@ final class SettingsViewController: UIViewController, RearNavigationBarMenuDeleg
             setSwiftUISettingsMenuMode(SettingsMenuMode.all.rawValue)
             DispatchQueue.main.async {
                 if ControllerNavigator.radialMenuView?.superview != nil { ControllerNavigator.updateRadialMenu() }
-                GamepadNavigationIllustrationHud.updateHud(forceDisplay: false)
                 if ControllerUtil.primaryGCController != nil { ControllerNavigator.restoreSettingsModeSwitchHighlight() }
             }
             return

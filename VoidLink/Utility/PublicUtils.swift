@@ -985,7 +985,6 @@ private extension UITextField {
                 }
             }
         }
-        GamepadNavigationIllustrationHud.updateHud(forceDisplay: true)
     }
 }
 #endif

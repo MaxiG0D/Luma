@@ -12,6 +12,7 @@ struct LumaMacApp: SwiftUI.App {
     @StateObject private var coordinator: LumaMacHostCoordinator
     @StateObject private var homeViewModel: LumaHomeViewModel
     @StateObject private var shortcutStore = LumaShortcutStore.shared
+    @StateObject private var updater = LumaMacUpdater()
 
     init() {
         let store = LumaMacSettingsStore.shared
@@ -37,6 +38,7 @@ struct LumaMacApp: SwiftUI.App {
         }
         .defaultSize(width: 1200, height: 760)
         .commands {
+            LumaUpdateCommands(updater: updater)
             CommandGroup(replacing: .newItem) {
                 Button("Add Host Manually…") {
                     coordinator.lumaAddHost()

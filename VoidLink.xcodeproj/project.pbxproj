@@ -419,6 +419,8 @@
 		F0100000000000000000005D /* LumaMacSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0100000000000000000005C /* LumaMacSettingsView.swift */; };
 		F0100000000000000000005F /* LumaMacSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0100000000000000000005E /* LumaMacSheets.swift */; };
 		F01000000000000000000061 /* LumaMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000060 /* LumaMacApp.swift */; };
+		F01000000000000000000071 /* LumaMacUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000070 /* LumaMacUpdater.swift */; };
+		F01000000000000000000074 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = F01000000000000000000073 /* Sparkle */; };
 		F0100000000000000000006D /* FoundationSunUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = E82000000000000000000003 /* FoundationSunUtils.swift */; };
 		F0100000000000000000006E /* LumaLaunchStatusClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E82000000000000000000006 /* LumaLaunchStatusClient.swift */; };
 		F01000000000000000000062 /* libmoonlight-common-macos.a in Frameworks */ = {isa = PBXBuildFile; fileRef = F01000000000000000000002 /* libmoonlight-common-macos.a */; };
@@ -822,6 +824,7 @@
 		F0100000000000000000005C /* LumaMacSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacSettingsView.swift"; sourceTree = "<group>"; };
 		F0100000000000000000005E /* LumaMacSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacSheets.swift"; sourceTree = "<group>"; };
 		F01000000000000000000060 /* LumaMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacApp.swift"; sourceTree = "<group>"; };
+		F01000000000000000000070 /* LumaMacUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LumaMacUpdater.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -922,6 +925,7 @@
 			files = (
 				F01000000000000000000062 /* libmoonlight-common-macos.a in Frameworks */,
 				F01000000000000000000063 /* OpenSSL in Frameworks */,
+				F01000000000000000000074 /* Sparkle in Frameworks */,
 				F01000000000000000000064 /* libopus-macos.a in Frameworks */,
 				F01000000000000000000065 /* libxml2.tbd in Frameworks */,
 				F01000000000000000000066 /* libresolv.tbd in Frameworks */,
@@ -1529,6 +1533,7 @@
 				F0100000000000000000005C /* LumaMacSettingsView.swift */,
 				F0100000000000000000005E /* LumaMacSheets.swift */,
 				F01000000000000000000060 /* LumaMacApp.swift */,
+				F01000000000000000000070 /* LumaMacUpdater.swift */,
 			);
 			path = LumaMac;
 			sourceTree = "<group>";
@@ -1641,6 +1646,7 @@
 			name = "Luma macOS";
 			packageProductDependencies = (
 				F01000000000000000000008 /* OpenSSL */,
+				F01000000000000000000073 /* Sparkle */,
 			);
 			productName = "Luma macOS";
 			productReference = F01000000000000000000006 /* Luma.app */;
@@ -1684,6 +1690,7 @@
 			packageReferences = (
 				F74BEF9A2C1A705600224667 /* XCRemoteSwiftPackageReference "OpenSSL-Package" */,
 				18A0EE232EFB9B5A00BA853A /* XCRemoteSwiftPackageReference "SVGKit" */,
+				F01000000000000000000072 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			productRefGroup = FB290CEF19B2C406004C83CF /* Products */;
 			projectDirPath = "";
@@ -2189,6 +2196,7 @@
 				F0100000000000000000005D /* LumaMacSettingsView.swift in Sources */,
 				F0100000000000000000005F /* LumaMacSheets.swift in Sources */,
 				F01000000000000000000061 /* LumaMacApp.swift in Sources */,
+				F01000000000000000000071 /* LumaMacUpdater.swift in Sources */,
 				F0100000000000000000006D /* FoundationSunUtils.swift in Sources */,
 				F0100000000000000000006E /* LumaLaunchStatusClient.swift in Sources */,
 			);
@@ -3017,6 +3025,14 @@
 				minimumVersion = 3.1.5004;
 			};
 		};
+		F01000000000000000000072 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.7.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -3039,6 +3055,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F74BEF9A2C1A705600224667 /* XCRemoteSwiftPackageReference "OpenSSL-Package" */;
 			productName = OpenSSL;
+		};
+		F01000000000000000000073 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F01000000000000000000072 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 

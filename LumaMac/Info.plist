@@ -54,5 +54,9 @@
 	<string>Luma uses the microphone to stream your voice to the PC host.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>SUFeedURL</key>
+	<string>https://github.com/MaxiG0D/Luma/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>wRWp2jYZVGnS3qHkM8SLcy9Oq0EFFSlG3PHKj3/SODY=</string>
 </dict>
 </plist>

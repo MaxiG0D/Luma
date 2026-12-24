@@ -17,6 +17,8 @@ struct LumaLibraryMetrics: Equatable {
     /// Phone layout: centred cover, full-width Play, no title.
     let isStacked: Bool
     let sidePadding: CGFloat
+    /// Padding inside the safe area that leaves equal margins on both sides of the screen.
+    let sideInsets: EdgeInsets
     let topPadding: CGFloat
     let heroGap: CGFloat
     let heroCoverWidth: CGFloat
@@ -24,7 +26,10 @@ struct LumaLibraryMetrics: Equatable {
     let columns: Int
     let gridSpacing: CGFloat
 
-    init(size: CGSize) {
+    /// - Parameters:
+    ///   - size: The space inside the safe area.
+    ///   - safeArea: What the safe area takes, such as the camera side of a phone in landscape.
+    init(size: CGSize, safeArea: EdgeInsets) {
         isStacked = size.width < 600 && size.width < size.height
 
         #if os(macOS)
@@ -46,7 +51,13 @@ struct LumaLibraryMetrics: Equatable {
         // Short windows keep the first row of the grid in view.
         heroCoverWidth = min(coverWidth, max(120, size.height * 0.48 * Self.coverAspect))
 
-        let available = size.width - sidePadding * 2
+        let margin = max(sidePadding, safeArea.leading, safeArea.trailing)
+        sideInsets = EdgeInsets(
+            top: 0, leading: margin - safeArea.leading,
+            bottom: 0, trailing: margin - safeArea.trailing
+        )
+
+        let available = size.width - sideInsets.leading - sideInsets.trailing
         columns = max(3, Int((available + gridSpacing) / (minimumTile + gridSpacing)))
     }
 

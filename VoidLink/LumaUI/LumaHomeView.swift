@@ -102,12 +102,15 @@ struct LumaHomeView: View {
     var body: some View {
         GeometryReader { window in
             GeometryReader { geometry in
-                stage(metrics: LumaLibraryMetrics(size: geometry.size), isShortHeight: geometry.size.height < 500)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                stage(
+                    metrics: LumaLibraryMetrics(size: geometry.size, safeArea: window.safeAreaInsets),
+                    isShortHeight: geometry.size.height < 500
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .modifier(LumaHomeChrome(
                 viewModel: viewModel,
-                sidePadding: LumaLibraryMetrics(size: window.size).sidePadding
+                sideInsets: LumaLibraryMetrics(size: window.size, safeArea: window.safeAreaInsets).sideInsets
             ))
         }
         .background(LumaSpotlightBackdrop(backdrop: artLoader.backdrop))
@@ -129,6 +132,7 @@ struct LumaHomeView: View {
             case .onlinePaired:
                 if viewModel.apps.isEmpty && viewModel.runningApp == nil {
                     emptyStage
+                        .padding(metrics.sideInsets)
                 } else {
                     LumaLibraryView(viewModel: viewModel, artLoader: artLoader, metrics: metrics)
                 }
@@ -265,7 +269,7 @@ struct LumaHomeView: View {
             .modifier(LumaSmokedGlassModifier(cornerRadius: 24))
             Spacer(minLength: 8)
         }
-        .padding(.horizontal, metrics.sidePadding)
+        .padding(metrics.sideInsets)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -342,7 +346,7 @@ struct LumaHomeView: View {
                     }
                 }
             }
-            .padding(.horizontal, metrics.sidePadding)
+            .padding(metrics.sideInsets)
             .padding(.top, 36)
             .padding(.bottom, 28)
             .frame(maxWidth: .infinity)
@@ -401,7 +405,7 @@ struct LumaHomeView: View {
             .modifier(LumaSmokedGlassModifier(cornerRadius: 24))
             Spacer(minLength: 8)
         }
-        .padding(.horizontal, metrics.sidePadding)
+        .padding(metrics.sideInsets)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

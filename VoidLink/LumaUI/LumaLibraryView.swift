@@ -28,7 +28,7 @@ struct LumaLibraryView: View {
                     }
                     grid
                 }
-                .padding(.horizontal, metrics.sidePadding)
+                .padding(metrics.sideInsets)
                 .padding(.top, metrics.topPadding)
                 .padding(.bottom, metrics.sidePadding)
                 .id(Self.pageID)

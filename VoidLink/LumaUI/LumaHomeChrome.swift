@@ -9,7 +9,7 @@ import SwiftUI
 /// The PC menu and settings button: window toolbar items on Mac, a floating bar elsewhere.
 struct LumaHomeChrome: ViewModifier {
     @ObservedObject var viewModel: LumaHomeViewModel
-    let sidePadding: CGFloat
+    let sideInsets: EdgeInsets
 
     func body(content: Content) -> some View {
         #if os(macOS)
@@ -58,7 +58,7 @@ struct LumaHomeChrome: ViewModifier {
             .buttonStyle(.plain)
             .accessibilityLabel("Settings")
         }
-        .padding(.horizontal, sidePadding)
+        .padding(sideInsets)
         .padding(.vertical, 6)
     }
     #endif

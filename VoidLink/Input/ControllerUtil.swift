@@ -1433,6 +1433,9 @@ import UIKit
         }
         primaryControllerAxisStates.removeAll()
         primaryGCController?.extendedGamepad?.valueChangedHandler = nil
+#if !os(tvOS)
+        LumaGamepadRouter.restoreCurrentHandler()
+#endif
     }
     
     @objc static func listenPrimaryControllerButton(_ button: ControllerElement, ignoreSwapABXY: Bool = true, handler: @escaping (_ pressed: Bool) -> Void){

@@ -555,6 +555,18 @@ final class ControllerNavigator: NSObject {
         clearNavigationHighlights()
     }
 
+#if !os(tvOS)
+    /// For when the menu button's release never arrives, such as a screen or another app taking over.
+    static func closeRadialMenu() {
+        guard radialMenuView != nil else { return }
+        radialMenuButtonPressed = false
+        radialMenuDelayTimer?.clean()
+        radialMenuView?.dismiss()
+        radialMenuView = nil
+        updateUINavigationDelegateState()
+    }
+#endif
+
     @objc static func clearNavigationHighlights() {
         PublicUtils.runOnMain {
             if let mainFrameVC = radialMenuDelegate as? MainFrameViewController {

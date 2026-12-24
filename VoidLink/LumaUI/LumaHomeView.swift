@@ -41,6 +41,11 @@ private final class LumaHomeContainerViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        viewModel.gamepadRouter.isBlocked = { [weak self] in self?.presentedViewController != nil }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(appWillResignActive),
+            name: UIApplication.willResignActiveNotification, object: nil
+        )
         // The library is lit by cover art, so it stays dark whatever the app theme is.
         overrideUserInterfaceStyle = .dark
         view.backgroundColor = UIColor(LumaSpotlightStyle.base)
@@ -73,6 +78,11 @@ private final class LumaHomeContainerViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         viewModel.setVisible(false)
+    }
+
+    @objc private func appWillResignActive() {
+        guard viewIfLoaded?.window != nil else { return }
+        ControllerNavigator.closeRadialMenu()
     }
 }
 #endif

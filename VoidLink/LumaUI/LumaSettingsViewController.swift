@@ -76,6 +76,7 @@ final class LumaSettingsViewController: UIViewController {
         super.viewDidAppear(animated)
         didPersistOnDismiss = false
         NotificationCenter.default.post(name: Notification.Name("LumaSettingsDrawerDidOpenNotification"), object: self)
+        ControllerNavigator.closeRadialMenu()
         ControllerUtil.stopListeningPrimaryController(stopListenToRadialMenuButton: true)
         gamepadRouter.start()
     }

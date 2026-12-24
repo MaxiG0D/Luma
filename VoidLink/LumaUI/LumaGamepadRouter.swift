@@ -18,6 +18,11 @@ final class LumaGamepadRouter: ObservableObject {
     var onVerticalStep: ((Int) -> Void)?
     var onSwitchTab: ((Int) -> Void)?
     var onCancel: (() -> Void)?
+    /// True while something in front of this screen should get the controller instead.
+    var isBlocked: (() -> Bool)?
+
+    /// The screen that owns the gamepad's single change handler.
+    private static weak var current: LumaGamepadRouter?
 
     private var itemIDs: [String] = []
     private var activeController: GCController?
@@ -92,8 +97,15 @@ final class LumaGamepadRouter: ObservableObject {
         )
     }
 
+    /// ControllerNavigator clears the gamepad's handlers whenever it opens, closes or resets.
+    static func restoreCurrentHandler() {
+        guard let current, current.isActive else { return }
+        current.installHandler()
+    }
+
     private func attachController(_ controller: GCController?) {
         detachCurrentController()
+        Self.current = self
         activeController = controller
         isControllerConnected = (controller?.extendedGamepad != nil)
         if isControllerConnected && focusedID == nil {
@@ -107,10 +119,12 @@ final class LumaGamepadRouter: ObservableObject {
         lastB = gamepad.buttonB.isPressed
         lastLB = gamepad.leftShoulder.isPressed
         lastRB = gamepad.rightShoulder.isPressed
-        currentDirX = 0
-        currentDirY = 0
+        (currentDirX, currentDirY) = direction(of: gamepad)
+        installHandler()
+    }
 
-        gamepad.valueChangedHandler = { [weak self] pad, _ in
+    private func installHandler() {
+        activeController?.extendedGamepad?.valueChangedHandler = { [weak self] pad, _ in
             DispatchQueue.main.async {
                 self?.handleGamepadUpdate(pad)
             }
@@ -118,7 +132,11 @@ final class LumaGamepadRouter: ObservableObject {
     }
 
     private func detachCurrentController() {
-        activeController?.extendedGamepad?.valueChangedHandler = nil
+        // Another screen may already have taken over.
+        if Self.current === self {
+            activeController?.extendedGamepad?.valueChangedHandler = nil
+            Self.current = nil
+        }
         activeController = nil
         lastA = false
         lastB = false
@@ -129,8 +147,35 @@ final class LumaGamepadRouter: ObservableObject {
         stopRepeatTimer()
     }
 
+    private var isInputBlocked: Bool {
+        #if os(iOS)
+        if ControllerNavigator.radialMenuView != nil { return true }
+        #endif
+        return isBlocked?() ?? false
+    }
+
+    private func direction(of pad: GCExtendedGamepad) -> (x: Int, y: Int) {
+        let rawX = max(-1, min(1, pad.dpad.xAxis.value + pad.leftThumbstick.xAxis.value))
+        let rawY = max(-1, min(1, pad.dpad.yAxis.value + pad.leftThumbstick.yAxis.value))
+        return (
+            rawX > stickDeadzone ? 1 : (rawX < -stickDeadzone ? -1 : 0),
+            // GCExtendedGamepad yAxis is positive UP, negative DOWN.
+            rawY > stickDeadzone ? -1 : (rawY < -stickDeadzone ? 1 : 0)
+        )
+    }
+
     private func handleGamepadUpdate(_ pad: GCExtendedGamepad) {
         guard isActive else { return }
+        guard !isInputBlocked else {
+            // Keep track, so a button held through the change doesn't act afterwards.
+            lastA = pad.buttonA.isPressed
+            lastB = pad.buttonB.isPressed
+            lastLB = pad.leftShoulder.isPressed
+            lastRB = pad.rightShoulder.isPressed
+            (currentDirX, currentDirY) = direction(of: pad)
+            stopRepeatTimer()
+            return
+        }
 
         let aPressed = pad.buttonA.isPressed
         let bPressed = pad.buttonB.isPressed
@@ -161,13 +206,7 @@ final class LumaGamepadRouter: ObservableObject {
         lastLB = lbPressed
         lastRB = rbPressed
 
-        let rawX = max(-1, min(1, pad.dpad.xAxis.value + pad.leftThumbstick.xAxis.value))
-        let rawY = max(-1, min(1, pad.dpad.yAxis.value + pad.leftThumbstick.yAxis.value))
-
-        let dirX: Int = rawX > stickDeadzone ? 1 : (rawX < -stickDeadzone ? -1 : 0)
-        // GCExtendedGamepad yAxis is positive UP, negative DOWN.
-        let dirY: Int = rawY > stickDeadzone ? -1 : (rawY < -stickDeadzone ? 1 : 0)
-
+        let (dirX, dirY) = direction(of: pad)
         if dirX != currentDirX || dirY != currentDirY {
             currentDirX = dirX
             currentDirY = dirY
@@ -196,7 +235,7 @@ final class LumaGamepadRouter: ObservableObject {
     }
 
     private func fireRepeat() {
-        guard isActive else {
+        guard isActive, !isInputBlocked else {
             stopRepeatTimer()
             return
         }

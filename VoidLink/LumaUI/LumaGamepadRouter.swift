@@ -14,6 +14,8 @@ final class LumaGamepadRouter: ObservableObject {
 
     var onActivate: ((String) -> Void)?
     var onStep: ((String, Int) -> Void)?
+    /// Takes over up/down when the items are laid out in a grid.
+    var onVerticalStep: ((Int) -> Void)?
     var onSwitchTab: ((Int) -> Void)?
     var onCancel: (() -> Void)?
 
@@ -216,6 +218,10 @@ final class LumaGamepadRouter: ObservableObject {
 
     private func moveFocus(by delta: Int) {
         guard !itemIDs.isEmpty else { return }
+        if let onVerticalStep {
+            onVerticalStep(delta)
+            return
+        }
         guard let focusedID, let idx = itemIDs.firstIndex(of: focusedID) else {
             self.focusedID = itemIDs.first
             return

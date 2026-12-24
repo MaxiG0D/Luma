@@ -61,13 +61,25 @@ struct LumaAppItem: Identifiable, Equatable {
     let app: TemporaryApp
     let name: String
     let isRunning: Bool
-    let hdrSupported: Bool
+
+    /// Host tools that live in the PC menu. Exact names only, so an unknown app is never hidden.
+    private static let utilityNames: Set<String> = [
+        "steam", "steam big picture",
+        "playnite", "playnite (fullscreen)",
+        "remote input", "remote monitor", "restart vibepollo"
+    ]
+
+    private var normalizedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    var isDesktop: Bool { normalizedName == "desktop" }
+    var isUtility: Bool { Self.utilityNames.contains(normalizedName) }
 
     static func == (lhs: LumaAppItem, rhs: LumaAppItem) -> Bool {
         lhs.id == rhs.id &&
         lhs.name == rhs.name &&
-        lhs.isRunning == rhs.isRunning &&
-        lhs.hdrSupported == rhs.hdrSupported
+        lhs.isRunning == rhs.isRunning
     }
 }
 
@@ -83,16 +95,26 @@ final class LumaHomeViewModel: ObservableObject {
 
     @Published private(set) var hosts: [LumaHostSummary] = []
     @Published var selectedHostUUID: String?
+    /// The grid: Desktop first, then games by name.
     @Published private(set) var apps: [LumaAppItem] = []
+    /// Host tools offered in the PC menu instead of the grid.
+    @Published private(set) var utilityApps: [LumaAppItem] = []
     @Published var selectedAppID: String?
     @Published private(set) var boxArtImages: [String: LumaPlatformImage] = [:]
-    @Published private(set) var streamSpecLine: String = ""
+    /// Items whose art was looked up and isn't there; they get a typeset title tile.
+    @Published private(set) var missingArtIDs = Set<String>()
     @Published private(set) var connectedControllerName: String?
     @Published private(set) var detectedUSBCount: Int = 0
     @Published private(set) var isRefreshingApps: Bool = false
 
     private var autoFetchedHostUUIDs = Set<String>()
     private var loadingArtIDs = Set<String>()
+    private var staleArtIDs = Set<String>()
+    private var lastRunningItemID: String?
+    /// Set by the view, so up and down move by a row.
+    var gridColumns = 1
+    /// Sent when a controller or keyboard moves the selection, so the view can bring it on screen.
+    let selectionMoved = PassthroughSubject<String, Never>()
     private var notificationTokens: [NSObjectProtocol] = []
     private let artQueue: OperationQueue = {
         let queue = OperationQueue()
@@ -107,7 +129,6 @@ final class LumaHomeViewModel: ObservableObject {
         self.mainFrame = mainFrame
         self.selectedHostUUID = UserDefaults.standard.string(forKey: Self.lastHostUUIDKey)
         registerObservers()
-        refreshStreamSpec()
         updateConnectedController()
         reloadFromMainFrame()
     }
@@ -130,34 +151,19 @@ final class LumaHomeViewModel: ObservableObject {
     }
 
     var runningApp: LumaAppItem? {
-        apps.first(where: { $0.isRunning })
+        (apps + utilityApps).first(where: { $0.isRunning })
     }
 
     var selectedApp: LumaAppItem? {
-        if let selectedAppID, let match = apps.first(where: { $0.id == selectedAppID }) {
+        if let selectedAppID, let match = (apps + utilityApps).first(where: { $0.id == selectedAppID }) {
             return match
         }
         return runningApp ?? apps.first
     }
 
-    var desktopShortcutApp: LumaAppItem? {
-        let currentID = selectedApp?.id
-        return apps.first { item in
-            item.id != currentID && item.name.localizedCaseInsensitiveContains("desktop")
-        }
-    }
-
-    var steamShortcutApp: LumaAppItem? {
-        let currentID = selectedApp?.id
-        return apps.first { item in
-            item.id != currentID && item.name.localizedCaseInsensitiveContains("steam")
-        }
-    }
-
     func setVisible(_ visible: Bool) {
         isVisible = visible
         if visible {
-            refreshStreamSpec()
             updateConnectedController()
             reloadFromMainFrame()
             configureGamepad()
@@ -217,6 +223,7 @@ final class LumaHomeViewModel: ObservableObject {
             }
         } else {
             apps = []
+            utilityApps = []
             selectedAppID = nil
             isRefreshingApps = false
         }
@@ -240,37 +247,44 @@ final class LumaHomeViewModel: ObservableObject {
                 appID: appID,
                 app: app,
                 name: app.name?.isEmpty == false ? (app.name ?? "App") : "App",
-                isRunning: isRunning,
-                hdrSupported: app.hdrSupported
+                isRunning: isRunning
             )
         }
 
-        self.apps = items
+        let library = items.filter(\.isDesktop) + items.filter { !$0.isDesktop && !$0.isUtility }
+        let utilities = items.filter(\.isUtility)
+        // Status polls arrive every few seconds; only publish real changes, including replaced app objects.
+        let isSame: (LumaAppItem, LumaAppItem) -> Bool = { $0 == $1 && $0.app === $1.app }
+        if !apps.elementsEqual(library, by: isSame) { apps = library }
+        if !utilityApps.elementsEqual(utilities, by: isSame) { utilityApps = utilities }
 
         let savedKey = Self.lastAppIDPrefix + summary.id
         let savedID = UserDefaults.standard.string(forKey: savedKey)
 
-        if let running = items.first(where: { $0.isRunning }) {
-            if selectedAppID != running.id {
-                selectedAppID = running.id
-            }
-        } else if let selectedAppID, items.contains(where: { $0.id == selectedAppID }) {
+        // Jump to a running app once, when it starts; after that the player's own choice stands.
+        let running = items.first(where: { $0.isRunning })
+        let isNewlyRunning = running != nil && running?.id != lastRunningItemID
+        lastRunningItemID = running?.id
+
+        if let running, isNewlyRunning {
+            selectedAppID = running.id
+        } else if let selectedAppID, selectedAppID == running?.id || library.contains(where: { $0.id == selectedAppID }) {
             // keep current selection
-        } else if let savedID, items.contains(where: { $0.id == savedID }) {
+        } else if let savedID, library.contains(where: { $0.id == savedID }) {
             selectedAppID = savedID
         } else {
-            selectedAppID = items.first?.id
+            selectedAppID = library.first?.id
         }
 
-        loadMissingBoxArt(for: items)
+        loadMissingBoxArt(for: library + items.filter { $0.isUtility && $0.isRunning })
     }
 
     private func loadMissingBoxArt(for items: [LumaAppItem]) {
         guard let mainFrame else { return }
-        for item in items {
+        for item in items where !item.isDesktop {
             if loadingArtIDs.contains(item.id) { continue }
             // Always allow checking for freshly downloaded artwork if not yet cached in dictionary
-            if boxArtImages[item.id] != nil { continue }
+            if boxArtImages[item.id] != nil && !staleArtIDs.contains(item.id) { continue }
             loadingArtIDs.insert(item.id)
             let app = item.app
             let key = item.id
@@ -279,40 +293,16 @@ final class LumaHomeViewModel: ObservableObject {
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.loadingArtIDs.remove(key)
+                    self.staleArtIDs.remove(key)
                     if let image {
                         self.boxArtImages[key] = image
+                        self.missingArtIDs.remove(key)
+                    } else if self.boxArtImages[key] == nil, !self.missingArtIDs.contains(key) {
+                        self.missingArtIDs.insert(key)
                     }
                 }
             }
         }
-    }
-
-    func refreshStreamSpec() {
-        guard let settings = DataManager().getSettings() else {
-            streamSpecLine = ""
-            return
-        }
-        let width = settings.width?.intValue ?? 1920
-        let height = settings.height?.intValue ?? 1080
-        let fps = settings.framerate?.intValue ?? 60
-        let mbps = Double(settings.bitrate?.intValue ?? 20000) / 1000.0
-        let codec: String
-        switch settings.preferredCodec {
-        case 2: codec = "HEVC"
-        case 3: codec = "AV1"
-        case 1: codec = "H.264"
-        default: codec = "HEVC"
-        }
-        var parts = [
-            "\(width) × \(height)",
-            "\(fps) FPS",
-            String(format: "%.0f Mbps", mbps.rounded()),
-            codec
-        ]
-        if settings.enableHdr {
-            parts.append("HDR")
-        }
-        streamSpecLine = parts.joined(separator: "  ·  ")
     }
 
     // MARK: - Actions
@@ -343,8 +333,30 @@ final class LumaHomeViewModel: ObservableObject {
         launch(app)
     }
 
+    /// Moves the selection through the grid; rows clamp, columns wrap.
+    func moveSelection(columns: Int = 0, rows: Int = 0) {
+        guard !apps.isEmpty else { return }
+        let target: Int
+        if let current = apps.firstIndex(where: { $0.id == selectedAppID }) {
+            if rows != 0 {
+                let candidate = current + rows * gridColumns
+                let isOnLastRow = current / gridColumns == (apps.count - 1) / gridColumns
+                guard candidate >= 0, !(rows > 0 && isOnLastRow) else { return }
+                target = min(candidate, apps.count - 1)
+            } else {
+                target = (current + columns + apps.count) % apps.count
+            }
+        } else {
+            target = 0
+        }
+        selectApp(id: apps[target].id)
+        selectionMoved.send(apps[target].id)
+        LumaHaptics.selection()
+    }
+
     func launch(_ item: LumaAppItem) {
-        selectApp(id: item.id)
+        // Tools launch from the PC menu and don't take over the spotlight.
+        if !item.isUtility { selectApp(id: item.id) }
         mainFrame?.lumaLaunchOrSelect(item.app)
     }
 
@@ -366,10 +378,8 @@ final class LumaHomeViewModel: ObservableObject {
     func refreshActiveHostApps() {
         guard let summary = activeHost, summary.status == .onlinePaired else { return }
         isRefreshingApps = true
-        // Clear cached box art dictionary so newly fetched assets show up cleanly
-        for item in apps {
-            boxArtImages.removeValue(forKey: item.id)
-        }
+        // Reload art in place, keeping the current covers up until the new ones are ready.
+        staleArtIDs.formUnion(boxArtImages.keys)
         mainFrame?.lumaRefreshApps(for: summary.host)
     }
 
@@ -410,6 +420,7 @@ final class LumaHomeViewModel: ObservableObject {
             gamepadRouter.updateItems([])
             gamepadRouter.onActivate = nil
             gamepadRouter.onStep = nil
+            gamepadRouter.onVerticalStep = nil
             gamepadRouter.onSwitchTab = nil
             gamepadRouter.onCancel = nil
             return
@@ -426,35 +437,15 @@ final class LumaHomeViewModel: ObservableObject {
             }
         }
         gamepadRouter.onCancel = nil
+        gamepadRouter.onVerticalStep = nil
 
         switch host.status {
         case .onlinePaired:
-            let ids = apps.map { "app.\($0.id)" }
-            gamepadRouter.updateItems(ids, preserveFocus: true)
-            if let selectedAppID {
-                let candidate = "app.\(selectedAppID)"
-                if ids.contains(candidate), gamepadRouter.focusedID != candidate {
-                    gamepadRouter.focusedID = candidate
-                }
-            }
-            gamepadRouter.onActivate = { [weak self] id in
-                guard let self else { return }
-                let prefix = "app."
-                guard id.hasPrefix(prefix) else { return }
-                let appItemID = String(id.dropFirst(prefix.count))
-                if let item = self.apps.first(where: { $0.id == appItemID }) {
-                    self.launch(item)
-                }
-            }
-            gamepadRouter.onStep = { [weak self] _, delta in
-                guard let self, !self.apps.isEmpty else { return }
-                let currentIdx = self.apps.firstIndex(where: { $0.id == self.selectedAppID }) ?? 0
-                let nextIdx = (currentIdx + delta + self.apps.count) % self.apps.count
-                let nextItem = self.apps[nextIdx]
-                self.selectApp(id: nextItem.id)
-                self.gamepadRouter.focusedID = "app.\(nextItem.id)"
-                LumaHaptics.selection()
-            }
+            // The grid tracks its own selection; the router only needs something to act on.
+            gamepadRouter.updateItems(apps.isEmpty ? [] : ["library"])
+            gamepadRouter.onActivate = { [weak self] _ in self?.launchSelectedApp() }
+            gamepadRouter.onStep = { [weak self] _, delta in self?.moveSelection(columns: delta) }
+            gamepadRouter.onVerticalStep = { [weak self] delta in self?.moveSelection(rows: delta) }
 
         case .onlineUnpaired:
             gamepadRouter.updateItems(["host.pair"])
@@ -485,7 +476,6 @@ final class LumaHomeViewModel: ObservableObject {
         notificationTokens.append(
             center.addObserver(forName: Notification.Name("SettingsViewClosedNotification"), object: nil, queue: .main) { [weak self] _ in
                 guard let self else { return }
-                self.refreshStreamSpec()
                 if self.isVisible {
                     self.configureGamepad()
                     self.gamepadRouter.start()
@@ -506,7 +496,6 @@ final class LumaHomeViewModel: ObservableObject {
             center.addObserver(forName: activeNotification, object: nil, queue: .main) { [weak self] _ in
                 guard let self else { return }
                 self.autoFetchedHostUUIDs.removeAll()
-                self.refreshStreamSpec()
                 self.updateConnectedController()
                 self.reloadFromMainFrame()
             }

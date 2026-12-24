@@ -16,7 +16,11 @@ struct LumaMacApp: SwiftUI.App {
     init() {
         let store = LumaMacSettingsStore.shared
         let coord = LumaMacHostCoordinator(settingsStore: store)
+        #if DEBUG
+        let vm = LumaHomeViewModel(mainFrame: LumaHomeFixture.active ?? coord)
+        #else
         let vm = LumaHomeViewModel(mainFrame: coord)
+        #endif
         _settingsStore = StateObject(wrappedValue: store)
         _coordinator = StateObject(wrappedValue: coord)
         _homeViewModel = StateObject(wrappedValue: vm)
@@ -133,6 +137,9 @@ private struct LumaMacRootView: View {
                     .animation(.easeOut(duration: 0.2), value: coordinator.isLocalNetworkDenied)
                     .onAppear {
                         homeViewModel.setVisible(true)
+                        #if DEBUG
+                        guard LumaHomeFixture.active == nil else { return }
+                        #endif
                         coordinator.startDiscoveryIfIdle()
                     }
                     .onDisappear {
@@ -141,7 +148,7 @@ private struct LumaMacRootView: View {
             }
         }
         .navigationTitle(streamSession != nil ? coordinator.activeStreamAppName : "Luma")
-        .preferredColorScheme(streamSession != nil ? .dark : settingsStore.preferredColorScheme)
+        .preferredColorScheme(.dark)
         .onAppear {
             coordinator.setOpenSettingsHandler {
                 openSettings()

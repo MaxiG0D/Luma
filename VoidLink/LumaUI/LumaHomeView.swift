@@ -15,6 +15,7 @@ final class LumaHomeHostFactory: NSObject {
     @objc static func makeViewController(withMainFrame mainFrame: MainFrameViewController) -> UIViewController {
         #if DEBUG
         if let fixture = LumaHomeFixture.active {
+            fixture.onLaunch = { [weak mainFrame] in mainFrame?.lumaLaunchOrSelect($0) }
             return LumaHomeContainerViewController(host: fixture)
         }
         #endif
@@ -67,6 +68,7 @@ private final class LumaHomeContainerViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        if !LumaLaunchSplashHostController.isReturning { LumaLaunchTransition.shared.reset() }
         viewModel.reloadFromMainFrame()
     }
 
@@ -89,7 +91,16 @@ private final class LumaHomeContainerViewController: UIViewController {
 
 struct LumaHomeView: View {
     @ObservedObject var viewModel: LumaHomeViewModel
+    #if os(macOS)
+    // The Mac library is rebuilt after each stream; its art must be there from the first frame.
+    @ObservedObject private var artLoader = LumaSpotlightArtLoader.shared
+    #else
     @StateObject private var artLoader = LumaSpotlightArtLoader()
+    #endif
+    @ObservedObject private var transition = LumaLaunchTransition.shared
+    #if os(macOS)
+    @State private var libraryTop: CGFloat = 0
+    #endif
 
     private var selectedArt: LumaPlatformImage? {
         viewModel.selectedApp.flatMap { viewModel.boxArtImages[$0.id] }
@@ -117,18 +128,52 @@ struct LumaHomeView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            #if os(macOS)
+            // The toolbar leaves during a launch; the page must not move up into its place.
+            .padding(.top, transition.stage == .library ? 0 : max(0, libraryTop - window.safeAreaInsets.top))
+            .onAppear { libraryTop = window.safeAreaInsets.top }
+            .onChange(of: window.safeAreaInsets.top) { top in
+                if transition.stage == .library { libraryTop = top }
+            }
+            #endif
             .modifier(LumaHomeChrome(
                 viewModel: viewModel,
                 sideInsets: LumaLibraryMetrics(size: window.size, safeArea: window.safeAreaInsets).sideInsets
             ))
         }
-        .background(LumaSpotlightBackdrop(backdrop: artLoader.backdrop))
+        .lumaClearsForLaunch(.page)
+        .background(LumaSpotlightBackdrop(
+            backdrop: artLoader.backdrop,
+            isConnecting: transition.stage == .launching,
+            scrimAnimation: transition.stage == .launching ? LumaLaunchMotion.scrim : LumaLaunchMotion.returnBackdrop
+        ))
         .environment(\.colorScheme, .dark)
-        .onAppear(perform: updateSpotlight)
+        .onAppear {
+            updateSpotlight()
+            registerHero()
+        }
         .onChange(of: viewModel.selectedApp?.id) { _ in updateSpotlight() }
         .onChange(of: selectedArt.map(ObjectIdentifier.init)) { _ in updateSpotlight() }
         .onChange(of: viewModel.selectedHeroBackdrop) { _ in updateSpotlight() }
         .onChange(of: isSelectedArtMissing) { _ in updateSpotlight() }
+    }
+
+    /// Lets a launch pick up the cover, title and backdrop exactly as they are on screen.
+    private func registerHero() {
+        transition.heroContent = { [weak viewModel, weak artLoader] in
+            guard let viewModel, let artLoader, let app = viewModel.selectedApp,
+                  viewModel.activeHost?.status == .onlinePaired else { return nil }
+            return LumaLaunchHero(
+                item: app,
+                image: viewModel.boxArtImages[app.id],
+                sharpImage: artLoader.heroCover.flatMap { $0.itemID == app.id ? $0.image : nil },
+                isMissingArt: viewModel.missingArtIDs.contains(app.id),
+                coverFrame: .zero,
+                titleFrame: nil,
+                titleSize: 0
+            )
+        }
+        transition.currentBackdrop = { [weak artLoader] in artLoader?.backdrop }
     }
 
     private func updateSpotlight() {

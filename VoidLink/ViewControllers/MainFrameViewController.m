@@ -1476,16 +1476,12 @@ static NSMutableSet* hostList;
     vc.mainFrameViewcontroller = self;
     vc.streamConfig = _streamConfig;
     streamFrameViewController = vc;
-    NSLog(@"streamVC fade push... %lu %f", (uintptr_t)streamFrameViewController, CACurrentMediaTime());
+    NSLog(@"streamVC push... %lu %f", (uintptr_t)streamFrameViewController, CACurrentMediaTime());
 
-    if (self.navigationController.view.layer) {
-        CATransition *transition = [CATransition animation];
-        transition.duration = 0.28;
-        transition.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-        transition.type = kCATransitionFade;
-        [self.navigationController.view.layer addAnimation:transition forKey:kCATransition];
-    }
-    [self.navigationController pushViewController:vc animated:NO];
+    __weak StreamFrameViewController *weakVC = vc;
+    [LumaLaunchNavigator pushViewController:vc on:self.navigationController setSeeThrough:^(BOOL seeThrough) {
+        [weakVC setSeeThroughForLaunch:seeThrough];
+    }];
 #else
     [self performSegueWithIdentifier:@"createStreamFrame" sender:nil];
 #endif

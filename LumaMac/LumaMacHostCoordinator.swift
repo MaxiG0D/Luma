@@ -226,8 +226,20 @@ final class LumaMacHostCoordinator: NSObject, ObservableObject, LumaHostControll
         return nil
     }
 
+    #if DEBUG
+    /// Goes through the real launch path with the fixture's unreachable stand-in host.
+    func launchFixture(_ app: TemporaryApp) {
+        guard activeStreamConfig == nil, let host = app.host else { return }
+        let config = buildStreamConfig(for: app, host: host)
+        activeStreamAppName = app.name ?? "Stream"
+        activeStreamLaunchInfo = LumaLaunchAppInfo(streamConfig: config, host: host, app: app)
+        activeStreamConfig = config
+    }
+    #endif
+
     func lumaLaunchOrSelect(_ app: TemporaryApp) {
-        guard let host = resolveHost(for: app) else { return }
+        // A quick second press lands before the launch screen is up.
+        guard activeStreamConfig == nil, let host = resolveHost(for: app) else { return }
         if host.pairState != .paired {
             lumaPairHost(host)
             return

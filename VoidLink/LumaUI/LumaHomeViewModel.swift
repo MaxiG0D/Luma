@@ -470,6 +470,7 @@ final class LumaHomeViewModel: ObservableObject {
     }
 
     func launch(_ item: LumaAppItem) {
+        guard MainActor.assumeIsolated({ LumaLaunchTransition.shared.stage == .library }) else { return }
         // Tools launch from the PC menu and don't take over the spotlight.
         if !item.isUtility { selectApp(id: item.id) }
         mainFrame?.lumaLaunchOrSelect(item.app)

@@ -115,6 +115,25 @@ final class LumaLaunchSplashState: ObservableObject {
     @Published private(set) var coverImage: LumaPlatformImage?
     @Published private(set) var blurredFallbackBackdrop: CGImage?
     @Published private(set) var errorMessage: String?
+    /// Nothing is loading any more; the progress row makes no sense.
+    @Published private(set) var isHalted = false
+
+    // The scene carried over from the library.
+    enum Phase {
+        /// Standing exactly where the library left things.
+        case departing
+        case landed
+        case returning
+    }
+
+    /// The library's cover and title, which travel here instead of being drawn twice.
+    @Published private(set) var hero: LumaLaunchHero?
+    @Published private(set) var backdrop: LumaSpotlightArtLoader.Backdrop?
+    @Published private(set) var phase: Phase = .departing
+    /// Until this is set, the library's own identical backdrop shows through.
+    @Published private(set) var showsBackdrop = false
+    @Published private(set) var isConnectingLook = false
+    private var hasArrived = false
 
     var onDidBeginDismiss: ((DismissReason) -> Void)?
     var onDidFinishDismiss: (() -> Void)?
@@ -129,7 +148,7 @@ final class LumaLaunchSplashState: ObservableObject {
     private static let nonBlackFrameWaitCap: TimeInterval = 7.0
     private static let unsupportedFrameFallbackTimeout: TimeInterval = 1.5
     private static let idleGracePeriodAfterConnect: TimeInterval = 3.0
-    private static let dismissAnimationDuration: TimeInterval = 0.62
+    private static let dismissAnimationDuration = LumaLaunchMotion.videoDissolveDuration
 
     private static let artQueue = DispatchQueue(label: "com.max.luma.launchSplashArt", qos: .userInitiated)
     private static let ambientCIContext = CIContext(options: [.cacheIntermediates: false])
@@ -150,6 +169,8 @@ final class LumaLaunchSplashState: ObservableObject {
 
     init(appInfo: LumaLaunchAppInfo) {
         self.appInfo = appInfo
+        self.hero = LumaLaunchTransition.shared.visibleHero(appID: appInfo.appID, hostUUID: appInfo.hostUUID)
+        self.backdrop = LumaLaunchTransition.shared.backdrop(appID: appInfo.appID, hostUUID: appInfo.hostUUID)
 
         // 0ms memory cache check for widescreen hero backdrop (instant on repeat launches).
         if !appInfo.isDesktop {
@@ -170,8 +191,87 @@ final class LumaLaunchSplashState: ObservableObject {
             requiresPinnedServer: appInfo.requiresPinnedServer
         )
 
-        if !appInfo.isDesktop && !appInfo.appID.isEmpty && self.backdropImage == nil {
+        if let ready = self.backdropImage {
+            upgradeBackdrop(to: ready)
+        } else if !appInfo.isDesktop && !appInfo.appID.isEmpty && backdrop?.isWide != true {
             fetchWidescreenBackdrop()
+        }
+    }
+
+    // MARK: - Moving in and out
+
+    /// Starts the move out of the library. The connection is already under way.
+    func arrive() {
+        guard !hasArrived else { return }
+        hasArrived = true
+        let transition = LumaLaunchTransition.shared
+        transition.beginLaunch(heroTravels: hero != nil)
+        isConnectingLook = true
+        withAnimation(hero == nil ? nil : LumaLaunchMotion.travel) { phase = .landed }
+        #if DEBUG
+        // Stand-in for a stream going live, to check the way out without a PC.
+        if LumaHomeFixture.active != nil,
+           let delay = ProcessInfo.processInfo.environment["LUMA_FIXTURE_LIVE"].flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.dismiss(reason: .ready) }
+        }
+        #endif
+
+        if backdrop == nil {
+            withAnimation(LumaLaunchMotion.newArtFade) { showsBackdrop = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + LumaLaunchMotion.coverDelayNewArt) { [weak self] in
+                self?.finishCovering()
+            }
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + LumaLaunchMotion.coverDelay) { [weak self] in
+                self?.finishCovering()
+            }
+        }
+    }
+
+    private func finishCovering() {
+        guard phase == .landed else { return }
+        showsBackdrop = true
+        LumaLaunchTransition.shared.launchScreenDidCover()
+    }
+
+    /// Plays the move backwards into the library, which must already be on screen underneath.
+    func returnToLibrary(completion: @escaping () -> Void) {
+        guard phase != .returning else { return }
+        let transition = LumaLaunchTransition.shared
+        let target = transition.visibleHero(appID: appInfo.appID, hostUUID: appInfo.hostUUID)
+        // Only a cover that has somewhere to land travels; otherwise it fades where it is.
+        if let target, hero != nil { hero = target }
+        let travels = target != nil && hero != nil
+        showsBackdrop = true
+        isReturnTravelling = travels
+        transition.beginReturn(heroTravels: travels)
+        isConnectingLook = false
+        withAnimation(LumaLaunchMotion.travel) { phase = .returning }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + LumaLaunchMotion.returnReveal) { [weak self] in
+            withAnimation(.easeOut(duration: 0.12)) { self?.showsBackdrop = false }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + LumaLaunchMotion.returnDuration) {
+            // A new launch may already own the scene.
+            if transition.stage == .returning { transition.reset() }
+            // The library draws its own cover first, so the two never leave a gap.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: completion)
+        }
+    }
+
+    private(set) var isReturnTravelling = false
+
+    /// Widescreen art that turns up later fades in over the backdrop already on screen.
+    private func upgradeBackdrop(to image: LumaPlatformImage) {
+        guard let current = backdrop, !current.isWide, let art = image.lumaCGImage else { return }
+        Self.artQueue.async { [weak self] in
+            guard let blurred = LumaSpotlightArtLoader.blurredHeroBackdrop(from: art) else { return }
+            DispatchQueue.main.async {
+                guard let self, !self.isInvalidated else { return }
+                self.backdrop = LumaSpotlightArtLoader.Backdrop(
+                    id: current.id + 1, image: blurred, anchor: LumaSpotlightArtLoader.wideAnchor, isWide: true
+                )
+            }
         }
     }
 
@@ -298,6 +398,7 @@ final class LumaLaunchSplashState: ObservableObject {
     func invalidate() {
         guard !isInvalidated else { return }
         isInvalidated = true
+        isHalted = true
         stopPollingAndTimers()
         removalWorkItem?.cancel()
         removalWorkItem = nil
@@ -361,6 +462,7 @@ final class LumaLaunchSplashState: ObservableObject {
             withAnimation(.easeInOut(duration: 0.55)) {
                 self.backdropImage = image
             }
+            self.upgradeBackdrop(to: image)
         }
     }
 
@@ -585,58 +687,113 @@ struct LumaLaunchSplashView: View {
     @ObservedObject var state: LumaLaunchSplashState
     let platformHint: String
 
-    @State private var kenBurnsExpanded = false
-    @State private var chromeAppeared = false
+    @State private var isPushedIn = false
+    @State private var showsDetails = false
 
     var body: some View {
+        // Read outside `ignoresSafeArea`, which reports no insets of its own.
+        GeometryReader { window in
+            scene(safeArea: window.safeAreaInsets)
+        }
+    }
+
+    private func scene(safeArea: EdgeInsets) -> some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let isCompact = size.width < 680 || size.height < 480
-            let horizontalInset = max(isCompact ? 24 : 48, geometry.safeAreaInsets.leading + 24, geometry.safeAreaInsets.trailing + 24)
-            let bottomInset = max(isCompact ? 24 : 44, geometry.safeAreaInsets.bottom + 20)
+            let layout = LumaLaunchLayout(size: size, safeArea: safeArea)
+            let origin = geometry.frame(in: .global).origin
 
-            ZStack {
-                // Beat 2 of PS5 dissolve: backdrop + vignette dissolve smoothly (0.48s easeInOut, 0.08s delay) directly into live video.
-                ZStack {
-                    backgroundArtwork(size: size)
-                        .scaleEffect(kenBurnsExpanded ? 1.05 : 1.0)
-                        .animation(.easeInOut(duration: 18.0), value: kenBurnsExpanded)
+            ZStack(alignment: .topLeading) {
+                // Last to leave: the art dissolves straight into live video.
+                backdrop(size: size)
+                    .opacity(state.showsBackdrop ? 1 : 0)
+                    .opacity(state.isVisible ? 1 : 0)
+                    .animation(LumaLaunchMotion.videoDissolve, value: state.isVisible)
 
-                    vignetteOverlay(size: size, hasHeroBackdrop: state.backdropImage != nil)
-                }
-                .opacity(state.isVisible ? 1.0 : 0.0)
-                .animation(.easeInOut(duration: 0.48).delay(0.08), value: state.isVisible)
-
-                // Beat 1 of PS5 dissolve: foreground HUD fades out first (0.22s easeOut), zero slide or scale jump.
-                Group {
+                // First to leave, together and without moving.
+                ZStack(alignment: .topLeading) {
                     if let errorMessage = state.errorMessage {
                         errorCard(message: errorMessage)
                             .padding(.horizontal, 24)
+                            .frame(width: size.width, height: size.height)
                             .transition(.opacity)
                     } else {
-                        bottomChrome(size: size, isCompact: isCompact, horizontalInset: horizontalInset, bottomInset: bottomInset)
-                            .opacity(chromeAppeared ? 1.0 : 0.0)
+                        foreground(layout: layout, origin: origin)
                     }
                 }
-                .opacity(state.isVisible ? 1.0 : 0.0)
-                .animation(.easeOut(duration: 0.22), value: state.isVisible)
+                .opacity(state.isVisible ? 1 : 0)
+                .animation(LumaLaunchMotion.foregroundOut, value: state.isVisible)
             }
-            .frame(width: size.width, height: size.height)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
             .clipped()
         }
         .ignoresSafeArea()
-        .allowsHitTesting(state.isVisible)
+        .allowsHitTesting(state.isVisible && state.phase == .landed)
         .preferredColorScheme(.dark)
         .onAppear {
-            if !kenBurnsExpanded {
-                kenBurnsExpanded = true
+            state.arrive()
+            withAnimation(state.hero == nil ? LumaLaunchMotion.dissolveIn : LumaLaunchMotion.details) {
+                showsDetails = true
             }
-            if !chromeAppeared {
-                withAnimation(.easeOut(duration: 0.30)) {
-                    chromeAppeared = true
-                }
+            if !LumaLaunchMotion.reducesMotion {
+                withAnimation(LumaLaunchMotion.pushIn) { isPushedIn = true }
             }
         }
+        .onChange(of: state.phase) { phase in
+            guard phase == .returning else { return }
+            withAnimation(LumaLaunchMotion.returnDetails) { showsDetails = false }
+            withAnimation(LumaLaunchMotion.returnBackdrop) { isPushedIn = false }
+        }
+    }
+
+    // MARK: - Scene
+
+    /// The library's own backdrop when it shows this game, so the art never reloads or jumps.
+    @ViewBuilder
+    private func backdrop(size: CGSize) -> some View {
+        let scale = isPushedIn ? LumaLaunchMotion.pushInScale : 1
+        if state.backdrop != nil {
+            LumaSpotlightBackdrop(
+                backdrop: state.backdrop,
+                isConnecting: state.isConnectingLook,
+                scrimAnimation: state.phase == .returning ? LumaLaunchMotion.returnBackdrop : LumaLaunchMotion.scrim,
+                artScale: scale
+            )
+            .frame(width: size.width, height: size.height)
+        } else {
+            ZStack {
+                backgroundArtwork(size: size).scaleEffect(scale)
+                LumaConnectingVignette(isWide: state.backdropImage != nil)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func foreground(layout: LumaLaunchLayout, origin: CGPoint) -> some View {
+        if let hero = state.hero {
+            // A cover with nowhere to land on return fades with the details.
+            let staysVisible = state.phase != .returning || state.isReturnTravelling
+            LumaLaunchTravellingHero(
+                hero: hero,
+                isAway: state.phase == .landed || !staysVisible,
+                layout: layout,
+                origin: origin
+            )
+            .opacity(staysVisible || showsDetails ? 1 : 0)
+        } else {
+            coverBadge(layout: layout)
+                .offset(x: layout.cover.minX, y: layout.cover.minY)
+                .opacity(showsDetails ? 1 : 0)
+        }
+
+        if state.hero?.titleFrame == nil {
+            title(layout: layout)
+                .opacity(showsDetails ? 1 : 0)
+        }
+
+        details(layout: layout)
+            .opacity(showsDetails && !state.isHalted ? 1 : 0)
+            .animation(.easeOut(duration: 0.2), value: state.isHalted)
     }
 
     // MARK: - Layered Artwork
@@ -702,146 +859,64 @@ struct LumaLaunchSplashView: View {
         .animation(.easeInOut(duration: 0.50), value: state.backdropImage != nil)
     }
 
-    private func vignetteOverlay(size: CGSize, hasHeroBackdrop: Bool) -> some View {
-        let maxDim = max(size.width, size.height)
-        return ZStack {
-            // Subtle radial edge vignette keeping the hero scene crisp and recognizable.
-            RadialGradient(
-                gradient: Gradient(stops: [
-                    .init(color: Color.black.opacity(hasHeroBackdrop ? 0.0 : 0.08), location: 0.34),
-                    .init(color: LumaSpotlightStyle.base.opacity(hasHeroBackdrop ? 0.22 : 0.42), location: 0.80),
-                    .init(color: LumaSpotlightStyle.base.opacity(hasHeroBackdrop ? 0.54 : 0.72), location: 1.0)
-                ]),
-                center: .center,
-                startRadius: maxDim * 0.16,
-                endRadius: maxDim * 0.80
-            )
+    // MARK: - Details
 
-            // Clean cinematic bottom vignette so bottom-left poster & typography pop effortlessly.
-            LinearGradient(
-                gradient: Gradient(stops: [
-                    .init(color: LumaSpotlightStyle.base.opacity(hasHeroBackdrop ? 0.08 : 0.18), location: 0.0),
-                    .init(color: Color.clear, location: 0.24),
-                    .init(color: Color.clear, location: hasHeroBackdrop ? 0.46 : 0.38),
-                    .init(color: LumaSpotlightStyle.base.opacity(hasHeroBackdrop ? 0.30 : 0.42), location: 0.66),
-                    .init(color: LumaSpotlightStyle.base.opacity(hasHeroBackdrop ? 0.78 : 0.84), location: 0.86),
-                    .init(color: LumaSpotlightStyle.base.opacity(0.92), location: 1.0)
-                ]),
-                startPoint: .top,
-                endPoint: .bottom
-            )
-
-            // Bottom-left focal darkening behind poster card & title.
-            RadialGradient(
-                gradient: Gradient(stops: [
-                    .init(color: LumaSpotlightStyle.base.opacity(hasHeroBackdrop ? 0.48 : 0.52), location: 0.0),
-                    .init(color: Color.clear, location: 1.0)
-                ]),
-                center: .bottomLeading,
-                startRadius: 28,
-                endRadius: maxDim * 0.54
-            )
-        }
-        .allowsHitTesting(false)
+    private func title(layout: LumaLaunchLayout) -> some View {
+        Text(state.appInfo.appName)
+            .font(.system(size: layout.titleSize, weight: .bold))
+            .tracking(layout.titleSize * -0.03)
+            .foregroundColor(.white)
+            .lineLimit(2)
+            .minimumScaleFactor(0.7)
+            .shadow(color: .black.opacity(0.35), radius: 12, y: 2)
+            .frame(width: layout.titleWidth, height: layout.titleSize * 2.6, alignment: .bottomLeading)
+            .offset(x: layout.titleOrigin.x, y: layout.titleOrigin.y - layout.titleSize * 2.6)
     }
 
-    // MARK: - Bottom PS5 Chrome
+    @ViewBuilder
+    private func details(layout: LumaLaunchLayout) -> some View {
+        let isCompact = layout.isCompact
+        HStack(spacing: 9) {
+            LumaLaunchSpinner()
+                .frame(width: isCompact ? 14 : 16, height: isCompact ? 14 : 16)
 
-    private func bottomChrome(size: CGSize, isCompact: Bool, horizontalInset: CGFloat, bottomInset: CGFloat) -> some View {
-        let isPortraitNarrow = size.width < 560
-        let stackRightPills = size.width >= 560 && size.width < 1100
+            Text(state.phaseText)
+                .font(.system(size: isCompact ? 14 : 16, weight: .medium))
+                .foregroundColor(Color.white.opacity(0.82))
+                .lineLimit(1)
+                .id(state.phaseText)
+                .transition(.opacity)
+        }
+        .animation(.easeInOut(duration: 0.22), value: state.phaseText)
+        .frame(width: layout.titleWidth, height: layout.statusHeight, alignment: .leading)
+        .offset(x: layout.titleOrigin.x, y: layout.statusTop)
 
-        return VStack {
-            Spacer(minLength: 0)
-
-            if isPortraitNarrow {
-                VStack(alignment: .leading, spacing: 18) {
-                    posterAndTitleRow(isCompact: isCompact)
-
-                    HStack(spacing: 8) {
-                        Spacer(minLength: 0)
-                        LumaStreamStatusPill(
-                            isStreamConnected: state.isStreamConnected,
-                            hasRenderedFirstFrame: state.hasRenderedFirstFrame,
-                            isCompact: true
-                        )
-                        escapeHatchPill(isCompact: true)
-                    }
-                }
-                .padding(.horizontal, horizontalInset)
-                .padding(.bottom, bottomInset)
+        Group {
+            if layout.stacksPills {
+                VStack(alignment: .trailing, spacing: 8) { pills(isCompact: isCompact) }
             } else {
-                HStack(alignment: .bottom, spacing: isCompact ? 14 : 20) {
-                    posterAndTitleRow(isCompact: isCompact)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .layoutPriority(1)
-
-                    Group {
-                        if stackRightPills {
-                            VStack(alignment: .trailing, spacing: 8) {
-                                LumaStreamStatusPill(
-                                    isStreamConnected: state.isStreamConnected,
-                                    hasRenderedFirstFrame: state.hasRenderedFirstFrame,
-                                    isCompact: isCompact
-                                )
-                                escapeHatchPill(isCompact: isCompact)
-                            }
-                        } else {
-                            HStack(spacing: isCompact ? 8 : 10) {
-                                LumaStreamStatusPill(
-                                    isStreamConnected: state.isStreamConnected,
-                                    hasRenderedFirstFrame: state.hasRenderedFirstFrame,
-                                    isCompact: isCompact
-                                )
-                                escapeHatchPill(isCompact: isCompact)
-                            }
-                        }
-                    }
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.bottom, isCompact ? 8 : 14)
-                }
-                .padding(.horizontal, horizontalInset)
-                .padding(.bottom, bottomInset)
+                HStack(spacing: isCompact ? 8 : 10) { pills(isCompact: isCompact) }
             }
         }
+        .fixedSize()
+        .frame(width: layout.size.width - layout.inset, height: layout.pillsBottom, alignment: .bottomTrailing)
     }
 
-    private func posterAndTitleRow(isCompact: Bool) -> some View {
-        HStack(alignment: .bottom, spacing: isCompact ? 18 : 28) {
-            coverBadge(isCompact: isCompact)
-
-            VStack(alignment: .leading, spacing: isCompact ? 8 : 12) {
-                Text(state.appInfo.appName)
-                    .font(.system(size: isCompact ? 25 : 40, weight: .bold))
-                    .tracking(isCompact ? -0.5 : -1.0)
-                    .foregroundColor(.white)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.82)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .shadow(color: Color.black.opacity(0.52), radius: 16, x: 0, y: 4)
-
-                HStack(spacing: 9) {
-                    LumaLaunchSpinner()
-                        .frame(width: isCompact ? 14 : 16, height: isCompact ? 14 : 16)
-
-                    Text(state.phaseText)
-                        .font(.system(size: isCompact ? 14 : 16, weight: .medium))
-                        .foregroundColor(Color.white.opacity(0.82))
-                        .lineLimit(1)
-                        .id(state.phaseText)
-                        .transition(.opacity)
-                }
-                .animation(.easeInOut(duration: 0.22), value: state.phaseText)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, isCompact ? 8 : 16)
-        }
+    @ViewBuilder
+    private func pills(isCompact: Bool) -> some View {
+        LumaStreamStatusPill(
+            isStreamConnected: state.isStreamConnected,
+            hasRenderedFirstFrame: state.hasRenderedFirstFrame,
+            isCompact: isCompact
+        )
+        escapeHatchPill(isCompact: isCompact)
     }
 
-    private func coverBadge(isCompact: Bool) -> some View {
-        let width: CGFloat = isCompact ? 100 : 144
-        let height: CGFloat = isCompact ? 140 : 200
-        let radius: CGFloat = isCompact ? 13 : 16
+    /// Used when the library's cover is not on screen to travel from.
+    private func coverBadge(layout: LumaLaunchLayout) -> some View {
+        let width = layout.cover.width
+        let height = layout.cover.height
+        let radius = layout.coverRadius
 
         return ZStack {
             if state.appInfo.isDesktop {
@@ -868,12 +943,7 @@ struct LumaLaunchSplashView: View {
         }
         .frame(width: width, height: height)
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.20), lineWidth: 0.75)
-        )
-        .shadow(color: Color.black.opacity(0.70), radius: 32, x: 0, y: 16)
-        .shadow(color: Color.black.opacity(0.36), radius: 10, x: 0, y: 5)
+        .shadow(color: .black.opacity(0.6), radius: 26, y: 14)
     }
 
     private func escapeHatchPill(isCompact: Bool) -> some View {
@@ -957,6 +1027,162 @@ struct LumaLaunchSplashView: View {
         }
         .padding(26)
         .modifier(LumaSmokedGlassModifier(cornerRadius: 22))
+    }
+}
+
+// MARK: - Launch Layout
+
+/// Where everything rests on the launch screen.
+struct LumaLaunchLayout: Equatable {
+    let size: CGSize
+    let isCompact: Bool
+    let inset: CGFloat
+    let cover: CGRect
+    let coverRadius: CGFloat
+    let titleSize: CGFloat
+    /// Bottom-left corner of the title.
+    let titleOrigin: CGPoint
+    let titleWidth: CGFloat
+    let statusTop: CGFloat
+    let statusHeight: CGFloat
+    let stacksPills: Bool
+    let pillsBottom: CGFloat
+
+    init(size: CGSize, safeArea: EdgeInsets) {
+        self.size = size
+        isCompact = size.width < 680 || size.height < 480
+        let isNarrow = size.width < 560
+        // The library's own margins, so the cover drops straight down.
+        let inside = CGSize(
+            width: size.width - safeArea.leading - safeArea.trailing,
+            height: size.height - safeArea.top - safeArea.bottom
+        )
+        inset = safeArea.leading + LumaLibraryMetrics(size: inside, safeArea: safeArea).sideInsets.leading
+        let bottom = size.height - max(isCompact ? 24 : 44, safeArea.bottom + 6)
+
+        // Narrow windows put the pills on a row of their own.
+        let pillRow: CGFloat = isNarrow ? 34 + 18 : 0
+        let coverHeight: CGFloat = isCompact ? 140 : 200
+        let coverWidth = coverHeight * LumaLibraryMetrics.coverAspect
+        cover = CGRect(x: inset, y: bottom - pillRow - coverHeight, width: coverWidth, height: coverHeight)
+        coverRadius = isCompact ? 13 : 16
+
+        statusHeight = 20
+        statusTop = cover.maxY - (isCompact ? 8 : 16) - statusHeight
+        titleSize = isCompact ? 25 : 40
+        let textLeft = cover.maxX + (isCompact ? 18 : 28)
+        titleOrigin = CGPoint(x: textLeft, y: statusTop - (isCompact ? 6 : 8))
+
+        stacksPills = !isNarrow && size.width < 1100
+        let pillsWidth: CGFloat = isNarrow ? 0 : (stacksPills ? 200 : 360)
+        titleWidth = max(80, size.width - inset - pillsWidth - textLeft)
+        pillsBottom = isNarrow ? bottom : bottom - (isCompact ? 8 : 14)
+    }
+}
+
+/// The library's cover and title, drawn once at library size and only transformed,
+/// so nothing reflows or crossfades on the way.
+private struct LumaLaunchTravellingHero: View {
+    let hero: LumaLaunchHero
+    /// On the launch screen rather than in the library.
+    let isAway: Bool
+    let layout: LumaLaunchLayout
+    let origin: CGPoint
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            cover
+            if let frame = hero.titleFrame { title(from: frame) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var cover: some View {
+        let start = hero.coverFrame
+        let scale = isAway ? layout.cover.width / max(start.width, 1) : 1
+        let radius = isAway ? layout.coverRadius / scale : LumaLibraryMetrics.heroRadius
+        return LumaCoverArt(
+            item: hero.item,
+            image: hero.image,
+            sharpImage: hero.sharpImage,
+            isMissingArt: hero.isMissingArt
+        )
+        .frame(width: start.width, height: start.height)
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .shadow(color: .black.opacity(isAway ? 0.6 : 0.45), radius: 30, y: 16)
+        .scaleEffect(scale, anchor: .topLeading)
+        .offset(
+            x: isAway ? layout.cover.minX : start.minX - origin.x,
+            y: isAway ? layout.cover.minY : start.minY - origin.y
+        )
+        .accessibilityLabel(hero.item.name)
+    }
+
+    private func title(from start: CGRect) -> some View {
+        // Extra room below the measured width would let the lines break differently.
+        let box = CGSize(width: start.width + 1, height: start.height)
+        let scale = isAway
+            ? min(layout.titleSize / max(hero.titleSize, 1), layout.titleWidth / box.width)
+            : 1
+        return Text(hero.item.name)
+            .font(.system(size: hero.titleSize, weight: .bold))
+            .tracking(hero.titleSize * -0.03)
+            .foregroundColor(.white)
+            .lineLimit(2)
+            .minimumScaleFactor(0.5)
+            .shadow(color: .black.opacity(0.35), radius: 12, y: 2)
+            .frame(width: box.width, height: box.height, alignment: .bottomLeading)
+            .scaleEffect(scale, anchor: .bottomLeading)
+            .offset(
+                x: isAway ? layout.titleOrigin.x : start.minX - origin.x,
+                y: (isAway ? layout.titleOrigin.y : start.maxY - origin.y) - box.height
+            )
+            .accessibilityHidden(true)
+    }
+}
+
+/// Keeps the art recognisable while the cover, title and status stay readable.
+struct LumaConnectingVignette: View {
+    let isWide: Bool
+
+    var body: some View {
+        GeometryReader { geometry in
+            let maxDim = max(geometry.size.width, geometry.size.height)
+            ZStack {
+                RadialGradient(
+                    gradient: Gradient(stops: [
+                        .init(color: Color.black.opacity(isWide ? 0.0 : 0.08), location: 0.34),
+                        .init(color: LumaSpotlightStyle.base.opacity(isWide ? 0.22 : 0.42), location: 0.80),
+                        .init(color: LumaSpotlightStyle.base.opacity(isWide ? 0.54 : 0.72), location: 1.0)
+                    ]),
+                    center: .center,
+                    startRadius: maxDim * 0.16,
+                    endRadius: maxDim * 0.80
+                )
+                LinearGradient(
+                    gradient: Gradient(stops: [
+                        .init(color: LumaSpotlightStyle.base.opacity(isWide ? 0.08 : 0.18), location: 0.0),
+                        .init(color: Color.clear, location: 0.24),
+                        .init(color: Color.clear, location: isWide ? 0.46 : 0.38),
+                        .init(color: LumaSpotlightStyle.base.opacity(isWide ? 0.30 : 0.42), location: 0.66),
+                        .init(color: LumaSpotlightStyle.base.opacity(isWide ? 0.78 : 0.84), location: 0.86),
+                        .init(color: LumaSpotlightStyle.base.opacity(0.92), location: 1.0)
+                    ]),
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                RadialGradient(
+                    gradient: Gradient(stops: [
+                        .init(color: LumaSpotlightStyle.base.opacity(isWide ? 0.48 : 0.52), location: 0.0),
+                        .init(color: Color.clear, location: 1.0)
+                    ]),
+                    center: .bottomLeading,
+                    startRadius: 28,
+                    endRadius: maxDim * 0.54
+                )
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -1186,6 +1412,49 @@ final class LumaLaunchSplashHostController: UIViewController {
         gamepadRouter.stop()
         view.isUserInteractionEnabled = false
         splashState.invalidate()
+    }
+
+    // MARK: Returning to the library
+
+    private static var returningRetained: LumaLaunchSplashHostController?
+
+    static var isReturning: Bool { returningRetained != nil }
+
+    /// Keeps this screen on top of `container` while the stream screen underneath goes away.
+    @objc(prepareToReturnIn:)
+    func prepareToReturn(in container: UIView) {
+        gamepadRouter.stop()
+        Self.returningRetained = self
+        splashState.invalidate()
+        view.isUserInteractionEnabled = false
+        view.translatesAutoresizingMaskIntoConstraints = true
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.frame = container.bounds
+        container.addSubview(view)
+    }
+
+    /// Call once the library is back on screen underneath.
+    @objc func returnToLibrary() {
+        // Let the library lay itself out first, so the cover knows where to land.
+        DispatchQueue.main.async { [self] in
+            view.superview?.layoutIfNeeded()
+            DispatchQueue.main.async { [self] in
+                splashState.returnToLibrary { [weak self] in self?.finishReturn() }
+            }
+        }
+    }
+
+    private func finishReturn() {
+        view.removeFromSuperview()
+        tearDown()
+        if Self.returningRetained === self { Self.returningRetained = nil }
+    }
+
+    /// A new launch takes over straight away.
+    static func finishReturnImmediately() {
+        guard let returning = returningRetained else { return }
+        returning.finishReturn()
+        LumaLaunchTransition.shared.reset()
     }
 
     @objc func tearDown() {

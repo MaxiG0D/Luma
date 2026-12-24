@@ -178,6 +178,7 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
     CustomTapGestureRecognizer *_oscLayoutTapRecoginizer;
     LayoutOnScreenControlsViewController *_layoutOnScreenControlsVC;
     LumaLaunchSplashHostController *_launchSplashVC;
+    NSMapTable<UIView *, NSNumber *> *_opacityBeforeLaunch;
 
 #endif
     MicHandler* micHandler;
@@ -459,6 +460,39 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
     ]];
     [_launchSplashVC didMoveToParentViewController:self];
     [self setUserInteractionEnabledForStreamView:NO];
+}
+
+/// While the launch screen moves in, only it may cover the library underneath.
+- (void)setSeeThroughForLaunch:(BOOL)seeThrough {
+    if (seeThrough) {
+        if (_launchSplashVC == nil || _opacityBeforeLaunch != nil) return;
+        _opacityBeforeLaunch = [NSMapTable weakToStrongObjectsMapTable];
+        for (UIView *subview in self.view.subviews) {
+            if (subview == _launchSplashVC.view) continue;
+            [_opacityBeforeLaunch setObject:@(subview.layer.opacity) forKey:subview];
+            subview.layer.opacity = 0;
+        }
+        self.view.backgroundColor = UIColor.clearColor;
+    } else {
+        if (_opacityBeforeLaunch == nil) return;
+        for (UIView *subview in _opacityBeforeLaunch) {
+            subview.layer.opacity = [[_opacityBeforeLaunch objectForKey:subview] floatValue];
+        }
+        _opacityBeforeLaunch = nil;
+        self.view.backgroundColor = UIColor.blackColor;
+    }
+}
+
+/// Hands the launch screen over so it can travel back into the library after this screen is gone.
+- (nullable LumaLaunchSplashHostController *)detachLaunchSplashForReturn {
+    LumaLaunchSplashHostController *splash = _launchSplashVC;
+    if (!splash.isSplashVisible || self.navigationController == nil) return nil;
+    [_streamMan.videoRenderer disarmNonBlackFrameProbe];
+    _launchSplashVC = nil;
+    [splash willMoveToParentViewController:nil];
+    [splash prepareToReturnIn:self.navigationController.view];
+    [splash removeFromParentViewController];
+    return splash;
 }
 
 - (void)removeLaunchSplash {
@@ -2253,6 +2287,15 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
 
 - (void)returnToMainFrame {
 #if !TARGET_OS_TV
+    if (self.transitionCoordinator != nil && self.navigationController.topViewController == self) {
+        // Still moving in; leave as soon as that has settled.
+        __weak typeof(self) weakSelf = self;
+        BOOL queued = [self.transitionCoordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+            dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf returnToMainFrame]; });
+        }];
+        if (queued) return;
+    }
+    LumaLaunchSplashHostController *returningSplash = [self detachLaunchSplashForReturn];
     [self removeLaunchSplash];
     _streamConnected = NO;
     _pendingKeyboardMouseConnectionTip = NO;
@@ -2290,7 +2333,7 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
     _statsUpdateTimer = nil;
     
 #if !TARGET_OS_TV
-    if (self.navigationController.view.layer) {
+    if (returningSplash == nil && self.navigationController.view.layer) {
         CATransition *transition = [CATransition animation];
         transition.duration = 0.24;
         transition.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
@@ -2299,6 +2342,9 @@ static __weak StreamFrameViewController *VLSharedStreamFrameViewController = nil
     }
 #endif
     [self.navigationController popToRootViewControllerAnimated:NO];
+#if !TARGET_OS_TV
+    [returningSplash returnToLibrary];
+#endif
     
     _extWindow = nil;
     

@@ -49,6 +49,7 @@ struct LumaLibraryView: View {
             }
         }
         .padding(.top, metrics.heroGap)
+        .lumaClearsForLaunch(.grid)
     }
 
     /// The first row brings the hero back; other rows scroll only as far as needed.
@@ -106,6 +107,11 @@ private struct LumaLibraryHero: View {
         .clipShape(RoundedRectangle(cornerRadius: LumaLibraryMetrics.heroRadius, style: .continuous))
         .shadow(color: .black.opacity(0.45), radius: 30, y: 16)
         .animation(.easeInOut(duration: 0.3), value: app.id)
+        .lumaOnGlobalFrame { frame in
+            LumaLaunchTransition.shared.heroCoverFrame = frame
+            if metrics.isStacked { LumaLaunchTransition.shared.heroTitleFrame = nil }
+        }
+        .lumaClearsForLaunch(.hero)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(app.name)
         .accessibilityHidden(!metrics.isStacked)
@@ -120,10 +126,15 @@ private struct LumaLibraryHero: View {
                 .lineLimit(2)
                 .minimumScaleFactor(0.5)
                 .shadow(color: .black.opacity(0.35), radius: 12, y: 2)
+                .lumaOnGlobalFrame { frame in
+                    LumaLaunchTransition.shared.heroTitleFrame = frame
+                    LumaLaunchTransition.shared.heroTitleSize = metrics.titleSize
+                }
                 .id(app.id)
                 .transition(.opacity)
         }
         .animation(.easeInOut(duration: 0.3), value: app.id)
+        .lumaClearsForLaunch(.hero)
         .accessibilityAddTraits(.isHeader)
     }
 
@@ -344,13 +355,19 @@ private struct LumaLibraryKeyPress: ViewModifier {
             .onKeyPress(.upArrow) { move(rows: -1) }
             .onKeyPress(.downArrow) { move(rows: 1) }
             .onKeyPress(.return, phases: .down) { _ in
+                guard LumaLaunchTransition.shared.stage == .library else { return .ignored }
                 viewModel.launchSelectedApp()
                 return .handled
             }
             .onAppear { isFocused = true }
+            .onReceive(LumaLaunchTransition.shared.$stage) { stage in
+                // Keys belong to the stream until the library is back.
+                isFocused = stage == .library
+            }
     }
 
     private func move(columns: Int = 0, rows: Int = 0) -> KeyPress.Result {
+        guard LumaLaunchTransition.shared.stage == .library else { return .ignored }
         viewModel.moveSelection(columns: columns, rows: rows)
         return .handled
     }

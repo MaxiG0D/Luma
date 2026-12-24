@@ -17,6 +17,7 @@ struct LumaMacApp: SwiftUI.App {
         let store = LumaMacSettingsStore.shared
         let coord = LumaMacHostCoordinator(settingsStore: store)
         #if DEBUG
+        LumaHomeFixture.active?.onLaunch = { [weak coord] in coord?.launchFixture($0) }
         let vm = LumaHomeViewModel(mainFrame: LumaHomeFixture.active ?? coord)
         #else
         let vm = LumaHomeViewModel(mainFrame: coord)
@@ -115,21 +116,15 @@ private struct LumaMacRootView: View {
 
     @Environment(\.openSettings) private var openSettings
     @State private var streamSession: LumaMacStreamSession?
+    @State private var keepsLibrary = false
 
     var body: some View {
         ZStack {
-            if let session = streamSession {
-                LumaMacStreamContainerView(
-                    session: session,
-                    settingsStore: settingsStore,
-                    appName: coordinator.activeStreamAppName
-                )
-                .transition(.opacity)
-                .zIndex(1)
-            } else {
+            // The library stays put until live video replaces the launch screen, so backing out finds it unchanged.
+            if streamSession == nil || keepsLibrary {
                 LumaHomeView(viewModel: homeViewModel)
                     .overlay(alignment: .top) {
-                        if coordinator.isLocalNetworkDenied {
+                        if coordinator.isLocalNetworkDenied && streamSession == nil {
                             localNetworkDeniedBanner
                                 .padding(.top, 12)
                                 .padding(.horizontal, 20)
@@ -137,7 +132,9 @@ private struct LumaMacRootView: View {
                         }
                     }
                     .animation(.easeOut(duration: 0.2), value: coordinator.isLocalNetworkDenied)
+                    .accessibilityHidden(streamSession != nil)
                     .onAppear {
+                        guard streamSession == nil else { return }
                         homeViewModel.setVisible(true)
                         #if DEBUG
                         guard LumaHomeFixture.active == nil else { return }
@@ -150,8 +147,21 @@ private struct LumaMacRootView: View {
                     .transition(.opacity)
                     .zIndex(0)
             }
+
+            if let session = streamSession {
+                LumaMacStreamContainerView(
+                    session: session,
+                    settingsStore: settingsStore,
+                    appName: coordinator.activeStreamAppName
+                )
+                .id(ObjectIdentifier(session))
+                .onReceive(session.splashState.$isVisible) { isVisible in
+                    if !isVisible { keepsLibrary = false }
+                }
+                .transition(.opacity)
+                .zIndex(1)
+            }
         }
-        .animation(.easeInOut(duration: 0.28), value: streamSession != nil)
         .navigationTitle(streamSession != nil ? coordinator.activeStreamAppName : "Luma")
         .preferredColorScheme(.dark)
         .onAppear {
@@ -167,19 +177,16 @@ private struct LumaMacRootView: View {
                     settingsStore: settingsStore,
                     launchInfo: launchInfo
                 )
-                session.onTerminate = { quitApp in
-                    withAnimation(.easeInOut(duration: 0.28)) {
-                        streamSession = nil
-                    }
+                session.onTerminate = { [weak session] quitApp in
+                    if let session { leave(session) }
                     coordinator.streamDidEnd(quitApp: quitApp)
                 }
-                withAnimation(.easeInOut(duration: 0.28)) {
-                    streamSession = session
-                }
-            } else {
-                withAnimation(.easeInOut(duration: 0.28)) {
-                    streamSession = nil
-                }
+                // The launch screen starts out identical to the library, so it needs no fade of its own.
+                homeViewModel.setVisible(false)
+                keepsLibrary = true
+                streamSession = session
+            } else if let session = streamSession {
+                leave(session)
             }
         }
         .sheet(isPresented: $coordinator.showingAddHost) {
@@ -198,6 +205,29 @@ private struct LumaMacRootView: View {
         }
         .alert(item: $coordinator.alertItem) { item in
             Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
+        }
+    }
+
+    /// Travels back into the library if the launch screen is still up; otherwise fades from video.
+    private func leave(_ session: LumaMacStreamSession) {
+        guard streamSession === session else { return }
+        guard session.splashState.isVisible, keepsLibrary else {
+            LumaLaunchTransition.shared.reset()
+            // Lay the library out behind the video first, so only the video fades and nothing slides into place.
+            keepsLibrary = true
+            DispatchQueue.main.async {
+                guard streamSession === session else { return }
+                withAnimation(.easeInOut(duration: 0.28)) { streamSession = nil }
+                keepsLibrary = false
+                homeViewModel.setVisible(true)
+            }
+            return
+        }
+        session.splashState.returnToLibrary {
+            guard streamSession === session else { return }
+            streamSession = nil
+            keepsLibrary = false
+            homeViewModel.setVisible(true)
         }
     }
 

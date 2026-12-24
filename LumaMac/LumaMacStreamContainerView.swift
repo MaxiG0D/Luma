@@ -11,6 +11,7 @@ struct LumaMacStreamContainerView: View {
     @ObservedObject var splashState: LumaLaunchSplashState
     @ObservedObject var settingsStore: LumaMacSettingsStore
     @ObservedObject private var shortcutStore = LumaShortcutStore.shared
+    @ObservedObject private var transition = LumaLaunchTransition.shared
 
     let appName: String
 
@@ -27,11 +28,16 @@ struct LumaMacStreamContainerView: View {
 
     var body: some View {
         ZStack {
-            Color.black
+            // Hidden only while the launch screen moves over the library.
+            Group {
+                Color.black
+                    .ignoresSafeArea()
 
-            LumaMacStreamView(session: session, settingsStore: settingsStore)
+                LumaMacStreamView(session: session, settingsStore: settingsStore)
+            }
+            .opacity(transition.coversLibrary || !splashState.isVisible ? 1 : 0)
 
-            if !splashState.isRemoved && session.errorMessage == nil {
+            if !splashState.isRemoved {
                 LumaLaunchSplashView(
                     state: splashState,
                     platformHint: "Esc / B"
@@ -111,8 +117,10 @@ struct LumaMacStreamContainerView: View {
                     .zIndex(25)
             }
 
-            if let error = session.errorMessage {
+            if let error = session.errorMessage, splashState.phase != .returning {
                 errorOverlay(message: error)
+                    // Gone before the title travels past it.
+                    .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.08))))
                     .zIndex(30)
             }
         }

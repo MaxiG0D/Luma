@@ -9,18 +9,23 @@ import SwiftUI
 /// The PC menu and settings button: window toolbar items on Mac, a floating bar elsewhere.
 struct LumaHomeChrome: ViewModifier {
     @ObservedObject var viewModel: LumaHomeViewModel
+    #if os(macOS)
+    @ObservedObject private var transition = LumaLaunchTransition.shared
+    #endif
     let sideInsets: EdgeInsets
 
     func body(content: Content) -> some View {
         #if os(macOS)
         content
             .toolbar {
-                ToolbarItem(placement: .navigation) {
-                    LumaHostMenu(viewModel: viewModel)
-                }
-                ToolbarSpacer(.flexible)
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Settings", systemImage: "gearshape", action: viewModel.openSettings)
+                if transition.stage != .launching {
+                    ToolbarItem(placement: .navigation) {
+                        LumaHostMenu(viewModel: viewModel)
+                    }
+                    ToolbarSpacer(.flexible)
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Settings", systemImage: "gearshape", action: viewModel.openSettings)
+                    }
                 }
             }
             .toolbar(removing: .title)
@@ -228,7 +233,8 @@ struct LumaPrimaryButtonStyle: ButtonStyle {
             .frame(minHeight: size * 2.8)
             .background(Capsule().fill(Color.white))
             .contentShape(Capsule())
-            .opacity(configuration.isPressed ? 0.75 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

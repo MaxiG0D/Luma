@@ -88,6 +88,8 @@ typedef NS_ENUM(NSInteger, TransientHUDPosition) {
 - (void)toggleStatsOverlay;
 - (void)reConfigStreamViewRealtimeAndReloadSettings:(BOOL)reloadSettings reloadOnscreenWidgets:(BOOL)reloadOnscreenWidgets;
 #if !TARGET_OS_TV
+/// Leaves only the launch screen visible while it moves in over the library.
+- (void)setSeeThroughForLaunch:(BOOL)seeThrough;
 - (void)presentLumaStreamMenu;
 - (void)dismissLumaStreamMenuIfPresented;
 - (void)reinitiatePrimaryControllerForLuma;

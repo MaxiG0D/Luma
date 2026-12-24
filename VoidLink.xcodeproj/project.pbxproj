@@ -343,6 +343,8 @@
 		C1A000020000000000000008 /* LumaHomeViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000008 /* LumaHomeViewModel.swift */; };
 		C1A000020000000000000009 /* LumaHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000009 /* LumaHomeView.swift */; };
 		C1A000020000000000000101 /* LumaDesktopCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000101 /* LumaDesktopCover.swift */; };
+		C1A000020000000000000112 /* LumaLaunchTransition.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000112 /* LumaLaunchTransition.swift */; };
+		F01000000000000000000112 /* LumaLaunchTransition.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000112 /* LumaLaunchTransition.swift */; };
 		C1A000020000000000000102 /* LumaLibraryMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000102 /* LumaLibraryMetrics.swift */; };
 		C1A000020000000000000103 /* LumaSpotlightBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000103 /* LumaSpotlightBackdrop.swift */; };
 		C1A000020000000000000104 /* LumaLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000010000000000000104 /* LumaLibraryView.swift */; };
@@ -790,6 +792,7 @@
 		C1A000010000000000000008 /* LumaHomeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaHomeViewModel.swift; sourceTree = "<group>"; };
 		C1A000010000000000000009 /* LumaHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaHomeView.swift; sourceTree = "<group>"; };
 		C1A000010000000000000101 /* LumaDesktopCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaDesktopCover.swift; sourceTree = "<group>"; };
+		C1A000010000000000000112 /* LumaLaunchTransition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaLaunchTransition.swift; sourceTree = "<group>"; };
 		C1A000010000000000000102 /* LumaLibraryMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaLibraryMetrics.swift; sourceTree = "<group>"; };
 		C1A000010000000000000103 /* LumaSpotlightBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaSpotlightBackdrop.swift; sourceTree = "<group>"; };
 		C1A000010000000000000104 /* LumaLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumaLibraryView.swift; sourceTree = "<group>"; };
@@ -1491,6 +1494,7 @@
 				C1A000010000000000000008 /* LumaHomeViewModel.swift */,
 				C1A000010000000000000009 /* LumaHomeView.swift */,
 				C1A000010000000000000101 /* LumaDesktopCover.swift */,
+				C1A000010000000000000112 /* LumaLaunchTransition.swift */,
 				C1A000010000000000000102 /* LumaLibraryMetrics.swift */,
 				C1A000010000000000000103 /* LumaSpotlightBackdrop.swift */,
 				C1A000010000000000000104 /* LumaLibraryView.swift */,
@@ -1973,6 +1977,7 @@
 				C1A000020000000000000008 /* LumaHomeViewModel.swift in Sources */,
 				C1A000020000000000000009 /* LumaHomeView.swift in Sources */,
 				C1A000020000000000000101 /* LumaDesktopCover.swift in Sources */,
+				C1A000020000000000000112 /* LumaLaunchTransition.swift in Sources */,
 				C1A000020000000000000102 /* LumaLibraryMetrics.swift in Sources */,
 				C1A000020000000000000103 /* LumaSpotlightBackdrop.swift in Sources */,
 				C1A000020000000000000104 /* LumaLibraryView.swift in Sources */,
@@ -2159,6 +2164,7 @@
 				F01000000000000000000037 /* LumaTheme.swift in Sources */,
 				F01000000000000000000038 /* LumaHomeView.swift in Sources */,
 				F01000000000000000000101 /* LumaDesktopCover.swift in Sources */,
+				F01000000000000000000112 /* LumaLaunchTransition.swift in Sources */,
 				F01000000000000000000102 /* LumaLibraryMetrics.swift in Sources */,
 				F01000000000000000000103 /* LumaSpotlightBackdrop.swift in Sources */,
 				F01000000000000000000104 /* LumaLibraryView.swift in Sources */,

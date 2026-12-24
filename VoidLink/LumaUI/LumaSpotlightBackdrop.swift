@@ -17,7 +17,13 @@ final class LumaSpotlightArtLoader: ObservableObject {
         let image: CGImage?
         /// How far down the art the window's top edge sits.
         let anchor: CGFloat
+        /// Widescreen art made for a full screen, rather than the game's cover.
+        var isWide = false
     }
+
+    #if os(macOS)
+    static let shared = LumaSpotlightArtLoader()
+    #endif
 
     @Published private(set) var backdrop: Backdrop?
     @Published private(set) var heroCover: (itemID: String, image: CGImage)?
@@ -68,7 +74,7 @@ final class LumaSpotlightArtLoader: ObservableObject {
             currentKey = key
 
             if let prepared = cache.object(forKey: key as NSString) {
-                apply(prepared, itemID: item.id, anchor: 0.05)
+                apply(prepared, itemID: item.id, anchor: Self.wideAnchor)
                 if prepared.cover == nil, let fallbackCover = thumbnail?.lumaCGImage {
                     heroCover = (item.id, fallbackCover)
                 }
@@ -86,7 +92,7 @@ final class LumaSpotlightArtLoader: ObservableObject {
                 self.cache.setObject(prepared, forKey: key as NSString)
                 DispatchQueue.main.async {
                     guard self.currentKey == key else { return }
-                    self.apply(prepared, itemID: item.id, anchor: 0.05)
+                    self.apply(prepared, itemID: item.id, anchor: Self.wideAnchor)
                 }
             }
             return
@@ -138,7 +144,7 @@ final class LumaSpotlightArtLoader: ObservableObject {
             }
             DispatchQueue.main.async {
                 guard self.currentKey == key else { return }
-                self.push(image: prepared.backdrop, anchor: 0.33)
+                self.push(image: prepared.backdrop, anchor: 0.33, isWide: true)
             }
         }
     }
@@ -157,13 +163,15 @@ final class LumaSpotlightArtLoader: ObservableObject {
         if let cover = prepared.cover {
             heroCover = (itemID, cover)
         }
-        push(image: prepared.backdrop, anchor: anchor)
+        push(image: prepared.backdrop, anchor: anchor, isWide: anchor == Self.wideAnchor)
     }
 
-    private func push(image: CGImage?, anchor: CGFloat) {
+    private func push(image: CGImage?, anchor: CGFloat, isWide: Bool = false) {
         generation += 1
-        backdrop = Backdrop(id: generation, image: image, anchor: anchor)
+        backdrop = Backdrop(id: generation, image: image, anchor: anchor, isWide: isWide)
     }
+
+    static let wideAnchor: CGFloat = 0.05
 
     // MARK: - Rendering
 
@@ -228,24 +236,37 @@ extension LumaPlatformImage {
 /// Full-bleed art behind the library, with scrims. Stays put while the page scrolls.
 struct LumaSpotlightBackdrop: View {
     let backdrop: LumaSpotlightArtLoader.Backdrop?
+    /// Trades the library's reading scrims for the launch screen's lighter vignette.
+    var isConnecting = false
+    var scrimAnimation: Animation? = LumaLaunchMotion.scrim
+    /// Enlarges the art only; the scrims keep their place.
+    var artScale: CGFloat = 1
 
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
                 LumaSpotlightStyle.base
-                ForEach(backdrop.map { [$0] } ?? []) { layer in
-                    artLayer(layer, size: size)
-                        .zIndex(Double(layer.id))
-                        .transition(Self.crossfade)
+                ZStack {
+                    ForEach(backdrop.map { [$0] } ?? []) { layer in
+                        artLayer(layer, size: size)
+                            .zIndex(Double(layer.id))
+                            .transition(Self.crossfade)
+                    }
                 }
-                verticalScrim
-                    .zIndex(.greatestFiniteMagnitude)
-                if size.width >= 600 {
-                    horizontalScrim
-                        .zIndex(.greatestFiniteMagnitude)
+                .scaleEffect(artScale)
+                ZStack {
+                    verticalScrim
+                    if size.width >= 600 { horizontalScrim }
                 }
+                .opacity(isConnecting ? 0 : 1)
+                .animation(scrimAnimation, value: isConnecting)
+                LumaConnectingVignette(isWide: backdrop?.isWide ?? false)
+                    .opacity(isConnecting ? 1 : 0)
+                    .animation(scrimAnimation, value: isConnecting)
             }
+            .frame(width: size.width, height: size.height)
+            .clipped()
             .animation(.easeInOut(duration: LumaLibraryMetrics.fadeDuration), value: backdrop?.id)
         }
         .ignoresSafeArea()
